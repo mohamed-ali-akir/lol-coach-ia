@@ -22,6 +22,7 @@ MAX_CARDS = 12
 FAMILY_THEMES = {
     "farm": ("farm", "pathing"), "lane": ("pathing", "ganks"), "survie": ("combat", "tracking"),
     "vision": ("vision",), "equipe": ("objectifs", "macro"), "combat": ("combat",),
+    "jungle": ("pathing", "objectifs", "ganks", "invade"),
 }
 
 
