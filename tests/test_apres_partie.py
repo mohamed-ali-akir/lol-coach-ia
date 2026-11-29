@@ -39,7 +39,7 @@ class FakeWriter:
     prompts: list[str] = []
 
     def write(self, prompt):
-        assert "Données" in prompt
+        assert "<donnees>" in prompt
         FakeWriter.prompts.append(prompt)
         return "Rapport du coach. À 99:99 tu as perdu 4242 points."
 

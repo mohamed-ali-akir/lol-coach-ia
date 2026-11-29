@@ -49,9 +49,15 @@ PRESETS: dict[str, dict[str, str]] = {
         "vision": "agy -p {prompt} --output-format json --json-schema {schema_file}",
         "redaction": "agy -p {prompt} --output-format json",
     },
+    # --tools Read : Read est le SEUL outil disponible. --allowedTools seul ne fait qu'approuver
+    # Read d'office ; les autres outils restaient utilisables si les réglages de Claude Code les
+    # autorisent, alors que la consigne contient du texte venu d'ailleurs (op.gg, réponse de
+    # l'IA de vision, fiches). --strict-mcp-config : aucun serveur MCP de l'utilisateur.
     "claude-code": {
-        "vision": "claude -p {prompt} --output-format json --allowedTools Read",
-        "redaction": "claude -p {prompt} --output-format json --allowedTools Read",
+        "vision": "claude -p {prompt} --output-format json --tools Read --allowedTools Read "
+                  "--strict-mcp-config",
+        "redaction": "claude -p {prompt} --output-format json --tools Read --allowedTools Read "
+                     "--strict-mcp-config",
     },
 }
 
