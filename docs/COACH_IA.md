@@ -116,7 +116,8 @@ Un replay ne se lit que sur le patch où la partie a été jouée : analyse tes 
   <fichier>` ; pour la changer (modèle, options de permission), définis `LOLCOACH_VISION_CMD`
   ou `LOLCOACH_REDACTEUR_CMD`. En mode non interactif, `agy` refuse les outils non autorisés :
   s'il ne lit pas les images, autorise la lecture de fichiers dans ses réglages.
-- `claude-code` : `claude -p … --allowedTools Read`, avec ton abonnement Claude.
+- `claude-code` : `claude -p … --tools Read --allowedTools Read --strict-mcp-config`, avec ton
+  abonnement Claude : la lecture de fichiers est le seul outil disponible, sans serveur MCP.
 - `claude` : API Claude (`ANTHROPIC_API_KEY`), rédaction seulement.
 - `commande` : n'importe quel programme. Dans `LOLCOACH_VISION_CMD` / `LOLCOACH_REDACTEUR_CMD`,
   ces jetons sont remplacés : `{prompt}` (la consigne), `{prompt_file}`, `{schema_file}` (le
