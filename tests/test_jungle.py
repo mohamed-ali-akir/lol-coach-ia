@@ -87,6 +87,17 @@ def test_objective_checks():
     assert all(c.alive for c in blue)
 
 
+def test_elder_dragon_has_its_own_label():
+    """Riot : monsterType DRAGON, monsterSubType ELDER_DRAGON (voir test_format_reel)."""
+    match = blank_match(minutes=40)
+    elder = Event(ts=2_100_000, type=db.EVENT_MONSTER, team_id=200, actor=7, victim=0,
+                  assists=(), x=9866, y=4414, kind="DRAGON", sub_kind="ELDER_DRAGON",
+                  lane=None, value=0)
+    match.events = [elder]
+    check, = jungle.objective_checks(match, 2)
+    assert check.label == "dragon ancestral"
+
+
 def test_dead_player_is_flagged_at_objective():
     match = blank_match()
     death = Event(ts=560_000, type=db.EVENT_KILL, team_id=200, actor=7, victim=2,
