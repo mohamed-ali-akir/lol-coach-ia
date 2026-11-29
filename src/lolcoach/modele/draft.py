@@ -28,6 +28,7 @@ from lolcoach.modele.logistic import (
     now_iso,
     save_artifact,
 )
+from lolcoach.riot import RANKED_SOLO_QUEUE_ID
 
 MIN_MATCHES = 50
 KIND = "draft"
@@ -102,7 +103,9 @@ class DraftModel:
 
 
 def load_drafts(engine: Engine, patch: str | None = None) -> tuple[list[Draft], dict[int, str]]:
-    """Lit les drafts en base, triées de la plus ancienne à la plus récente."""
+    """Lit les drafts des parties classées solo en base, de la plus ancienne à la plus récente.
+    Les normales et la Flex du joueur, collectées pour ses rapports, n'y entrent pas (même
+    règle que `analyse.data.all_match_ids`)."""
     query = (
         select(
             matches.c.match_id,
@@ -113,6 +116,7 @@ def load_drafts(engine: Engine, patch: str | None = None) -> tuple[list[Draft], 
             participants.c.champion_name,
         )
         .join(participants, participants.c.match_id == matches.c.match_id)
+        .where(matches.c.queue_id == RANKED_SOLO_QUEUE_ID)
         .order_by(matches.c.game_creation, matches.c.match_id)
     )
     if patch:

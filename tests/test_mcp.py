@@ -111,3 +111,20 @@ def test_cards_for_a_game_are_chosen_among_all_cards():
     assert ids[:3] == ["nasus-farm", "z-farm", "z-vision"]  # thème d'abord, champion avant
     assert "lee-combat" not in ids  # fiche d'un autre champion : jamais
     assert len(chosen) == 5
+
+
+def test_weak_jungle_stat_brings_jungle_cards():
+    """La famille « jungle » (contrôle des objectifs, invades…) n'avait aucun thème associé :
+    une statistique de jungle ratée ne faisait remonter aucune fiche."""
+    from types import SimpleNamespace
+
+    from lolcoach.coach.contexte import pick_cards
+    from lolcoach.connaissances import Card
+
+    cards = [Card(id=f"a-{i:02d}", title="t", role="JUNGLE", theme="mental", body="x" * 60,
+                  status="valide") for i in range(5)]
+    cards.append(Card(id="z-objectifs", title="t", role="JUNGLE", theme="objectifs",
+                      body="x" * 60, status="valide"))
+    report = SimpleNamespace(role="JUNGLE", champion="LeeSin",
+                             weaknesses=[SimpleNamespace(metric="epic_control")])
+    assert pick_cards(cards, report, error_themes=set(), limit=1)[0].id == "z-objectifs"

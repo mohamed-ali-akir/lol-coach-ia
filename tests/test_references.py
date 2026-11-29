@@ -98,6 +98,15 @@ def test_seed_apex_tier_keeps_best_players_first(engine):
         pipeline.seed_from_ladder(ApexRiot(), engine, "gold", None)
 
 
+def test_seed_apex_limit_keeps_the_best_not_the_first(engine):
+    """Riot ne trie pas la liste : couper avant de trier gardait « low » (10 LP)."""
+    assert pipeline.seed_from_ladder(ApexRiot(), engine, "master", limit=1) == 1
+    with engine.connect() as conn:
+        assert [r["puuid"] for r in conn.execute(db.players.select()).mappings()] == ["top"]
+    with pytest.raises(ValueError):
+        pipeline.seed_from_ladder(ApexRiot(), engine, "gold", None)
+
+
 def test_riot_apex_endpoint():
     seen = []
 

@@ -39,7 +39,7 @@ class FakeWriter:
     prompts: list[str] = []
 
     def write(self, prompt):
-        assert "Données" in prompt
+        assert "<donnees>" in prompt
         FakeWriter.prompts.append(prompt)
         return "Rapport du coach. À 99:99 tu as perdu 4242 points."
 
@@ -164,6 +164,41 @@ def test_watcher_triggers_once_per_game():
                                    client_factory=Client)
     watcher.run(iterations=5)
     assert ended == [555]  # la même partie n'est pas analysée deux fois
+
+
+def test_watcher_survives_a_game_that_cannot_be_analysed():
+    """Une donnée refusée (TrackingError, une ValueError) pendant l'analyse d'une partie
+    arrêtait toute la surveillance : les parties suivantes n'étaient plus analysées."""
+    phases = iter(["EndOfGame", "None", "EndOfGame"])
+    game_ids = iter([1, 2])
+    analysed = []
+
+    class Client:
+        def __init__(self, lockfile):
+            pass
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *exc):
+            pass
+
+        def gameflow_phase(self):
+            return next(phases)
+
+        def end_of_game_game_id(self):
+            return next(game_ids)
+
+    def on_game_end(game_id):
+        analysed.append(game_id)
+        if game_id == 1:
+            raise ValueError("Le joueur n'a pas de partie EUW1_1 dans la base.")
+
+    watcher = apres_partie.Watcher(on_game_end, sleep=lambda s: None,
+                                   lockfile_reader=lambda: Lockfile(1, 2, "pw", "https"),
+                                   client_factory=Client)
+    watcher.run(iterations=3)
+    assert analysed == [1, 2]
 
 
 def test_cards_from_youtube_answer(tmp_path, monkeypatch, capsys):

@@ -292,12 +292,14 @@ def seed_from_ladder(
     nouveaux joueurs.
 
     Les paliers MASTER, GRANDMASTER et CHALLENGER n'ont pas de divisions : la division est
-    ignorée et la liste entière arrive en une fois (`pages` ne sert pas). Riot la trie par
-    points de ligue décroissants ; `limit` garde les `limit` premiers joueurs.
+    ignorée et la liste entière arrive en une fois (`pages` ne sert pas). Riot ne la trie pas :
+    elle est classée par points de ligue décroissants AVANT d'être coupée, pour que `limit`
+    garde vraiment les `limit` meilleurs joueurs.
     """
     tier = tier.upper()
     if tier in APEX_TIERS:
-        return _add_entries(engine, client.apex_league(tier)[:limit], tier, "I")
+        return _add_entries(engine, _by_league_points(client.apex_league(tier))[:limit],
+                            tier, "I")
     division = (division or "").upper()
     if tier not in DIVIDED_TIERS or division not in DIVISIONS:
         raise ValueError(f"Rang invalide : {tier} {division}")
@@ -310,11 +312,15 @@ def seed_from_ladder(
     return added
 
 
+def _by_league_points(entries: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """Les joueurs utilisables (avec un puuid), les meilleurs d'abord (points de ligue
+    décroissants) : `limit` compte ainsi des joueurs réellement ajoutables."""
+    usable = [e for e in entries if e.get("puuid")]
+    return sorted(usable, key=lambda e: -int(e.get("leaguePoints") or 0))
+
+
 def _add_entries(engine: Engine, entries: list[dict[str, Any]], tier: str, division: str
                  ) -> int:
-    if tier in APEX_TIERS:
-        # Les points de ligue décident de l'ordre : les meilleurs joueurs passent en premier.
-        entries = sorted(entries, key=lambda e: -int(e.get("leaguePoints") or 0))
     added = 0
     with engine.begin() as conn:
         for entry in entries:
