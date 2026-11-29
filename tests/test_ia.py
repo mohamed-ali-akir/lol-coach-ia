@@ -1,6 +1,7 @@
 import json
 import re
 import subprocess
+import sys
 
 import pytest
 
@@ -173,3 +174,29 @@ def test_npm_shim_cannot_point_outside_its_folder(tmp_path, monkeypatch):
     monkeypatch.setattr(f.shutil, "which", lambda name: str(shim))
     with pytest.raises(f.AIError, match="exécutable"):
         f.resolve_command("claude", os_name="nt")
+
+
+def test_commands_do_not_receive_the_project_keys(monkeypatch):
+    """Vrai sous-processus : `claude -p` ne doit jamais voir ANTHROPIC_API_KEY (il facturerait
+    l'API au lieu de l'abonnement), ni aucune commande la clé Riot ou les autres secrets."""
+    assert {"ANTHROPIC_API_KEY", "RIOT_API_KEY"} <= f.SECRET_ENV_VARS
+    for name in f.SECRET_ENV_VARS:
+        monkeypatch.setenv(name, "secret-de-test")
+    monkeypatch.setenv("LOLCOACH_VARIABLE_ORDINAIRE", "gardee")
+    script = "import json, os; print(json.dumps(dict(os.environ)))"
+    done = f._run([sys.executable, "-c", script], 60)
+    assert done.returncode == 0, done.stderr
+    seen = {key.upper(): value for key, value in json.loads(done.stdout).items()}
+    assert not f.SECRET_ENV_VARS & seen.keys()
+    assert seen["LOLCOACH_VARIABLE_ORDINAIRE"] == "gardee"
+    assert "PATH" in seen
+
+
+def test_command_provider_uses_the_filtered_launcher(monkeypatch):
+    monkeypatch.setattr(f.shutil, "which", lambda name: "/usr/bin/" + name)
+    assert f.CommandProvider("agy -p {prompt}")._runner is f._run
+
+
+def test_command_env_ignores_case():
+    env = f.command_env({"anthropic_api_key": "x", "Riot_Api_Key": "y", "HOME": "/h"})
+    assert env == {"HOME": "/h"}

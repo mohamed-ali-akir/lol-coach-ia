@@ -124,6 +124,12 @@ Un replay ne se lit que sur le patch où la partie a été jouée : analyse tes 
   schéma JSON attendu), `{images}` (un argument par image), `{dossier}`. Rien ne passe par un
   interpréteur de commandes ; une consigne de plus de 6 000 caractères est passée par fichier.
 
+Les commandes (`agy`, `claude-code`, `commande`, et `agy` pour les fiches) sont lancées sans les
+clés du projet : `ANTHROPIC_API_KEY`, `RIOT_API_KEY`, `GEMINI_API_KEY`, `GOOGLE_API_KEY`,
+`LOLCOACH_API_TOKEN` et `DATABASE_URL` sont retirées de leur environnement. `claude -p` reste
+donc toujours sur l'abonnement (avec `ANTHROPIC_API_KEY`, il facturerait l'API), `agy` sur le
+compte Google, et aucune commande ne voit la clé Riot.
+
 Exemple, vision par Gemini (relais `agy`), rédaction par Claude (abonnement) :
 
 ```ini
