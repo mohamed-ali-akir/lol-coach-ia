@@ -1,5 +1,8 @@
 # LoL Coach IA
 
+[![CI](https://github.com/mohamed-ali-akir/lol-coach-ia/actions/workflows/ci.yml/badge.svg)](https://github.com/mohamed-ali-akir/lol-coach-ia/actions/workflows/ci.yml)
+[![Licence : MIT](https://img.shields.io/badge/licence-MIT-blue.svg)](LICENSE)
+
 Un coach pour League of Legends qui repose sur **des modèles entraînés maison** à partir de vraies parties classées, et pas sur un simple chatbot.
 
 Il fait ce que fait un coach :
@@ -138,7 +141,7 @@ L'API Claude n'a pas été appelée avec une vraie clé. Ce qui est vérifié : 
 |---|---|---|
 | Probabilité de victoire | chances de l'équipe à chaque minute, à partir de l'écart d'or, d'XP, des tours, dragons, etc. | sur des parties plus récentes que celles d'entraînement : précision, score de Brier, **calibration** |
 | Repères | répartition de chaque statistique par rang, rôle et résultat | nombre de parties par groupe ; repli sur « tous rangs » si un rang manque de données |
-| Draft | victoire selon les 10 champions | face à une prédiction naïve ; n'est enregistré que s'il fait mieux qu'elle, ce qui demande des dizaines de milliers de parties (pas encore le cas sur 966 vraies parties) |
+| Draft | victoire selon les 10 champions | face à une prédiction naïve ; n'est enregistré que s'il fait mieux qu'elle, ce qui demande des dizaines de milliers de parties (pas encore le cas sur 1 659 vraies parties) |
 | Références par champion | quartiles d'or, d'XP, de farm et de monstres à chaque minute, zone occupée par les junglers, sur les parties MASTER et plus | publiées à partir de 20 parties du champion à ce rôle |
 
 À savoir avant de s'y fier :
@@ -171,7 +174,7 @@ L'API Claude n'a pas été appelée avec une vraie clé. Ce qui est vérifié : 
 - L'API n'écoute que sur ton PC, exige un jeton sur toutes ses routes et le vérifie **avant de lire le corps de la requête** (limité à 16 Ko), vérifie l'en-tête `Host`, n'autorise aucun site web à lire ses réponses, et plafonne les réécritures payantes par heure.
 - Les modèles sont des fichiers **JSON** : pas de fichier binaire exécutable à l'ouverture (pickle).
 - Tout ce qui vient de l'extérieur (réponses de Riot, du modèle de langage, requêtes HTTP) est validé avant usage.
-- Le client LoL et le replay ne sont contactés que sur `127.0.0.1`, avec le seul certificat racine de Riot (fourni) ; les IA en ligne de commande sont lancées sans interpréteur de commandes, la consigne en un seul argument ; leurs réponses n'entrent en base qu'une fois validées (codes du catalogue, minutes, confiance, textes bornés).
+- Le client LoL et le replay ne sont contactés que sur `127.0.0.1`, avec le seul certificat racine de Riot (fourni) ; les IA en ligne de commande sont lancées sans interpréteur de commandes, la consigne en un seul argument (Claude Code n'y a que l'outil de lecture de fichiers, et les données de la consigne sont balisées comme données, pas comme consignes) ; leurs réponses n'entrent en base qu'une fois validées (codes du catalogue, minutes, confiance, textes bornés).
 
 Ce projet n'analyse que des parties **terminées**. Un produit public doit être enregistré auprès de Riot et respecter ses [règles développeur](https://developer.riotgames.com/policies/general). LoL Coach IA n'est ni approuvé ni soutenu par Riot Games.
 
@@ -180,7 +183,7 @@ Ce projet n'analyse que des parties **terminées**. Un produit public doit être
 ```bash
 ruff check .          # style
 mypy                  # types, mode strict
-pytest -q             # 300 tests, sans réseau (réponses Riot, client LoL et IA simulés)
+pytest -q             # tests sans réseau (réponses Riot, client LoL et IA simulés)
 python benchmarks/mesures.py   # temps de chaque étape, pour vérifier qu'une modification ne ralentit rien
 
 # Les mêmes tests sur MySQL / MariaDB :
@@ -210,3 +213,7 @@ Ordres de grandeur (1 500 parties simulées) : entraînement complet en 3 second
 - [ ] Conseils avant la partie, pendant la sélection des champions
 - [ ] Analyse du mental : résultats après deux défaites, selon l'heure, selon la longueur de la session
 - [ ] Faire noter des rapports à l'aveugle par un joueur de haut niveau
+
+## Licence
+
+[MIT](LICENSE).
