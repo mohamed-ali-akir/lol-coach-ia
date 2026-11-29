@@ -24,7 +24,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
-from lolcoach.analyse.report import MatchReport
+from lolcoach.analyse.report import MatchReport, ReportError
 from lolcoach.client_lol.lcu import END_PHASES, LcuClient, LcuError, read_lockfile
 from lolcoach.client_lol.replay import (
     Capture,
@@ -277,6 +277,8 @@ class Watcher:
             except LcuError as exc:
                 log.warning("client LoL : %s", exc)
                 phase = "Erreur"
-            except (RiotError, AIError, OSError) as exc:
+            except (RiotError, AIError, ReportError, ValueError, OSError) as exc:
+                # Une partie qui ne s'analyse pas (rapport impossible, donnée refusée par le
+                # suivi…) ne doit pas arrêter la surveillance des parties suivantes.
                 log.error("analyse d'après-partie interrompue : %s", exc)
             self.sleep(self.poll_s)
