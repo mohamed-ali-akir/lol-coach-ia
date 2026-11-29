@@ -28,6 +28,19 @@ def fill_db(engine, n):
             db.save_match(conn, *parse_match(dto))
 
 
+def test_drafts_come_from_ranked_solo_only(engine):
+    """Une normale (file 400) collectée pour les rapports du joueur n'entre pas dans le
+    modèle de draft, comme pour les autres modèles."""
+    normal = make_match("EUW1_900", [1, 2, 3, 4, 5], [6, 7, 8, 9, 10], True)
+    normal["info"]["queueId"] = 400
+    ranked = make_match("EUW1_901", [1, 2, 3, 4, 5], [6, 7, 8, 9, 10], False)
+    with engine.begin() as conn:
+        for dto in (normal, ranked):
+            db.save_match(conn, *parse_match(dto))
+    drafts, _ = load_drafts(engine)
+    assert [d.match_id for d in drafts] == ["EUW1_901"]
+
+
 def test_model_learns_champion_strength(engine, tmp_path):
     fill_db(engine, 600)
     drafts, names = load_drafts(engine)
