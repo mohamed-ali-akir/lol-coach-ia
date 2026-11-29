@@ -12,7 +12,6 @@ from __future__ import annotations
 
 import argparse
 import json
-import resource
 import statistics
 import subprocess
 import sys
@@ -99,6 +98,7 @@ def run(n_matches: int, folder: Path) -> dict[str, float]:
     results["parties_du_joueur_ms"] = median_ms(lambda: coach.matches(DEMO_PUUID, 20))
 
     results["base_mo"] = (folder / "mesures.db").stat().st_size / 1e6
+    engine.dispose()  # sous Windows, une base encore ouverte empêche d'effacer le dossier
     return results
 
 
@@ -111,6 +111,10 @@ def peak_memory_mb() -> float:
                 return int(line.split()[1]) / 1024
     except OSError:
         pass
+    try:
+        import resource  # absent sous Windows : le banc doit y tourner aussi
+    except ImportError:
+        return float("nan")
     return resource.getrusage(resource.RUSAGE_SELF).ru_maxrss / 1024
 
 
