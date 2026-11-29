@@ -31,9 +31,27 @@ GAMES_READ_PER_PLAYER = 30
 MAX_PLAYERS = 500  # borne le temps de calcul sur une très grosse base
 
 
+def _ranks(values: Sequence[float]) -> np.ndarray:
+    """Rangs, les ex æquo recevant leur rang moyen ([5, 7, 7] -> [0, 1.5, 1.5]).
+
+    Un double argsort donnait des rangs tous différents même pour des valeurs égales : une
+    statistique constante obtenait alors une corrélation arbitraire au lieu de 0."""
+    data = np.asarray(values, dtype=float)
+    order = np.argsort(data, kind="mergesort")
+    ranks = np.empty(len(data))
+    start = 0
+    while start < len(data):
+        end = start
+        while end + 1 < len(data) and data[order[end + 1]] == data[order[start]]:
+            end += 1
+        ranks[order[start:end + 1]] = (start + end) / 2
+        start = end + 1
+    return ranks
+
+
 def spearman(a: Sequence[float], b: Sequence[float]) -> float:
-    rank_a = np.argsort(np.argsort(np.asarray(a)))
-    rank_b = np.argsort(np.argsort(np.asarray(b)))
+    rank_a = _ranks(a)
+    rank_b = _ranks(b)
     if rank_a.std() == 0 or rank_b.std() == 0:
         return 0.0
     return float(np.corrcoef(rank_a, rank_b)[0, 1])
