@@ -176,6 +176,12 @@ def _dead_at(match: MatchData, pid: int, ts: int) -> bool:
     return False
 
 
+def _epic_kind(event: Event) -> str:
+    """Riot range le dragon ancestral sous monsterType DRAGON, sous-type ELDER_DRAGON : sans
+    ce détour, il était présenté comme un simple « dragon »."""
+    return "ELDER_DRAGON" if event.sub_kind == "ELDER_DRAGON" else str(event.kind)
+
+
 def objective_checks(match: MatchData, pid: int) -> list[ObjectiveCheck]:
     """Pour chaque monstre épique : le joueur était-il là pour le préparer ?"""
     if not match.has_timeline:
@@ -189,7 +195,7 @@ def objective_checks(match: MatchData, pid: int) -> list[ObjectiveCheck]:
         position = match.position_at(pid, before)
         distance = None if position is None else _distance(position, (event.x, event.y))
         checks.append(ObjectiveCheck(
-            ts=event.ts, kind=str(event.kind), taken_by_team=event.team_id == team,
+            ts=event.ts, kind=_epic_kind(event), taken_by_team=event.team_id == team,
             present=distance is not None and distance <= OBJECTIVE_RADIUS,
             distance=distance, alive=not _dead_at(match, pid, before)))
     return checks
