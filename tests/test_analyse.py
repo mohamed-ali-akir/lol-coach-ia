@@ -327,6 +327,17 @@ def test_stability_measures_consistent_players_and_rejects_noise(demo):
     assert stability.from_games([("GOLD", g[:9]) for _, g in players], demo.benchmarks) == {}
 
 
+def test_spearman_handles_ties():
+    """Ex æquo : rang moyen. Une série constante ne dit rien (0), au lieu d'une corrélation
+    tirée de l'ordre d'arrivée des valeurs."""
+    from lolcoach.analyse.stability import spearman
+
+    assert spearman([1.0, 1.0, 1.0, 1.0], [1.0, 2.0, 3.0, 4.0]) == 0.0
+    assert spearman([1.0, 2.0, 3.0, 4.0], [4.0, 3.0, 2.0, 1.0]) == pytest.approx(-1.0)
+    # Valeur de référence (scipy.stats.spearmanr) : rangs [0, 1.5, 1.5, 3] contre [0, 1, 2, 3].
+    assert spearman([1.0, 2.0, 2.0, 3.0], [1.0, 2.0, 3.0, 4.0]) == pytest.approx(0.9486833)
+
+
 def test_stability_is_saved_with_the_benchmarks(demo, tmp_path):
     import dataclasses
     import json
