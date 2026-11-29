@@ -1,5 +1,6 @@
 """API web : sécurité, validation des entrées, réponses."""
 
+import os
 import stat
 
 import pytest
@@ -301,6 +302,7 @@ def test_goals_lifecycle(demo, new_engine):
 
 # --- démarrage du serveur ---
 
+@pytest.mark.skipif(os.name == "nt", reason="droits Unix (600) sans objet sous Windows")
 def test_token_file_is_private_and_stable(tmp_path):
     path = tmp_path / "donnees" / "api-token"
     token = load_or_create_token(path)

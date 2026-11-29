@@ -38,9 +38,10 @@ class FakeRunner:
     def __call__(self, args, timeout):
         self.calls.append(args)
         for arg in args:  # lit les fichiers temporaires tant qu'ils existent
-            for path in re.findall(r"(/\S+?\.(?:txt|json))\b", arg):
+            # Chemins absolus Linux (/tmp/…) ou Windows (C:\…\Temp\…) : le test tourne partout.
+            for path in re.findall(r"((?:[A-Za-z]:)?[\\/]\S+?\.(?:txt|json))\b", arg):
                 with open(path, encoding="utf-8") as handle:
-                    self.files[path.rsplit("/", 1)[-1]] = handle.read()
+                    self.files[re.split(r"[\\/]", path)[-1]] = handle.read()
         return subprocess.CompletedProcess(args, self.code, self.stdout, "boom\nerreur finale")
 
 
