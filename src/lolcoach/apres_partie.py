@@ -15,9 +15,11 @@ toujours au moins le rapport factuel.
 
 from __future__ import annotations
 
+import csv
 import logging
 import os
 import signal
+import subprocess
 import time
 from collections.abc import Callable
 from dataclasses import dataclass, field
@@ -52,6 +54,10 @@ REPLAYS_DIR = Path("donnees") / "replays"
 # Phases du client où il accepte d'ouvrir un replay (vérifié le 22/11/2026 : refus
 # silencieux en salon et en sélection des champions).
 REPLAY_PHASES = frozenset({"None", "PreEndOfGame", "EndOfGame"})
+# Noms possibles de l'exécutable du jeu (en minuscules) : seul ce processus peut être fermé
+# après les captures.
+GAME_PROCESS_NAMES = frozenset({"league of legends.exe", "league of legends",
+                                "leagueoflegends"})
 
 
 @dataclass
@@ -136,11 +142,45 @@ def capture_moments(lcu: LcuClient, game_id: int, moments: list[Moment], champio
             captures.append(replay.capture(moment, folder / name, champion, length))
         pid = replay.game_process_id() if close else None
     if pid:
+        executable = process_name(pid)
+        if executable is None or executable.lower() not in GAME_PROCESS_NAMES:
+            # Le PID vient d'un service local sur le port 2999 : on ne ferme jamais un
+            # processus qui n'est pas le jeu, quitte à laisser le replay ouvert.
+            log.warning("replay laissé ouvert : le processus %s (%s) n'est pas le jeu",
+                        pid, executable or "introuvable")
+            return captures
         try:
             os.kill(pid, signal.SIGTERM)
         except OSError as exc:
             log.warning("fermeture du replay impossible : %s", exc)
     return captures
+
+
+def process_name(pid: int, os_name: str = os.name,
+                 run: Callable[..., subprocess.CompletedProcess[str]] = subprocess.run
+                 ) -> str | None:
+    """Nom de l'exécutable du processus `pid` (outils du système, sans dépendance), ou None
+    s'il n'existe pas ou ne peut pas être lu."""
+    if os_name == "nt":
+        args = ["tasklist", "/FI", f"PID eq {int(pid)}", "/FO", "CSV", "/NH"]
+    else:
+        args = ["ps", "-p", str(int(pid)), "-o", "comm="]
+    try:
+        done = run(args, capture_output=True, text=True, timeout=10, check=False,
+                   errors="replace")
+    except (OSError, subprocess.SubprocessError):
+        return None
+    output = (done.stdout or "").strip()
+    if done.returncode != 0 or not output:
+        return None
+    if os_name != "nt":
+        return Path(output.splitlines()[0]).name
+    # « "League of Legends.exe","1234","Console","1","1 234 Ko" » ; sans processus, tasklist
+    # écrit une phrase d'information, qui n'a pas cette forme.
+    for row in csv.reader(output.splitlines()):
+        if len(row) >= 2 and row[1].strip() == str(int(pid)):
+            return row[0]
+    return None
 
 
 def look_at_captures(vision: VisionProvider, captures: list[Capture], champion: str, role: str,

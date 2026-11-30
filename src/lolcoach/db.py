@@ -69,16 +69,16 @@ players = Table(
     "players",
     metadata,
     Column("puuid", String(78), primary_key=True),
-    Column("tier", String(16), nullable=True),
+    Column("tier", String(16), nullable=True, index=True),
     Column("division", String(4), nullable=True),
-    Column("last_fetched_at", BigInteger, nullable=True),  # secondes depuis 1970
+    Column("last_fetched_at", BigInteger, nullable=True, index=True),  # secondes depuis 1970
 )
 
 matches = Table(
     "matches",
     metadata,
     Column("match_id", String(32), primary_key=True),
-    Column("queue_id", Integer, nullable=False),
+    Column("queue_id", Integer, nullable=False, index=True),
     Column("game_version", String(32), nullable=False),
     Column("patch", String(8), nullable=False, index=True),
     Column("game_creation", BigInteger, nullable=False, index=True),  # ms depuis 1970
@@ -87,6 +87,8 @@ matches = Table(
     # Rang approximatif de la partie : celui du joueur par lequel on l'a trouvée.
     Column("tier", String(16), nullable=True, index=True),
     Column("has_timeline", Boolean, nullable=False, server_default=false()),
+    # Parties sans timeline, des plus récentes aux plus anciennes (collecte).
+    Index("ix_matches_has_timeline_creation", "has_timeline", "game_creation"),
 )
 
 participants = Table(
@@ -237,7 +239,7 @@ error_occurrences = Table(
     Column("evidence", Text, nullable=True),  # JSON : faits, chemins des captures
     Column("confirmed", Boolean, nullable=True),  # avis du joueur : vide, oui ou non
     Column("created_at", BigInteger, nullable=False),
-    Index("ix_error_occurrences_puuid_code", "puuid", "code"),
+    Index("ix_error_occurrences_puuid_match", "puuid", "match_id"),
 )
 
 # Erreur repérée par une IA mais absente du catalogue : jamais ajoutée toute seule.
@@ -252,6 +254,7 @@ error_proposals = Table(
     Column("source", String(40), nullable=False),
     Column("status", String(12), nullable=False),  # a_examiner, acceptee, refusee
     Column("created_at", BigInteger, nullable=False),
+    Index("ix_error_proposals_puuid_status", "puuid", "status"),
 )
 
 coach_reports = Table(

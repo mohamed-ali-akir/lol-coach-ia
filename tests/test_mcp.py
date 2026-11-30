@@ -46,6 +46,17 @@ def test_write_tools(tools):
     errors = tools.rapport_partie(partie=match_id)["erreurs_reperees"]
     number = next(e["numero"] for e in errors if e["code"] == "JGL_GANK_SANS_PRIO")
     assert tools.avis_erreur(number, "contester")["enregistre"]
+    # Contestée : plus une erreur repérée, ni dans le rapport ni dans le contexte de coaching,
+    # mais toujours listée à part pour que le joueur puisse effacer son avis.
+    report = tools.rapport_partie(partie=match_id)
+    assert number not in {e["numero"] for e in report["erreurs_reperees"]}
+    assert [e["numero"] for e in report["erreurs_contestees"]] == [number]
+    context = tools.contexte_coaching(partie=match_id)
+    assert number not in {e["numero"] for e in context["erreurs_reperees"]}
+    assert tools.avis_erreur(number, "effacer")["enregistre"]
+    report = tools.rapport_partie(partie=match_id)
+    assert number in {e["numero"] for e in report["erreurs_reperees"]}
+    assert report["erreurs_contestees"] == []
     with pytest.raises(ValueError):
         tools.avis_erreur(number, "peut-être")
     assert tools.enregistrer_rapport(match_id, "Très bonne partie.")["rapport"] >= 1

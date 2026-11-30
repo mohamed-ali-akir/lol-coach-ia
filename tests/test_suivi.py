@@ -161,6 +161,19 @@ def test_ai_analysis_is_validated(engine):
         store.record_ai_analysis(engine, "p2", "EUW1_1", "gemini", {"moments": "x"})
 
 
+def test_reanalysis_only_replaces_its_own_source(engine):
+    """« ia_1 » ne doit pas effacer les moments de « iax1 » : dans un LIKE, « _ » est un
+    joker qui remplace n'importe quel caractère."""
+    _add_game(engine, "EUW1_1", 0)
+    moment = {"moments": [{"minute": "3:00", "resume": "vu", "erreurs": []}]}
+    store.record_ai_analysis(engine, "p2", "EUW1_1", "iax1", moment)
+    store.record_ai_analysis(engine, "p2", "EUW1_1", "ia_1", moment)
+    store.record_ai_analysis(engine, "p2", "EUW1_1", "ia_1", moment)  # réanalyse
+    with engine.connect() as conn:
+        details = sorted(conn.execute(select(db.situations.c.detail)).scalars())
+    assert details == ["[ia_1] vu", "[iax1] vu"]
+
+
 def test_notes_and_reports(engine):
     _add_game(engine, "EUW1_1", 0)
     store.add_note(engine, "p2", "Renekton à 2 PV, j'ai tenté", "EUW1_1", "8:10")
@@ -208,6 +221,19 @@ def test_progression_statuses(engine, pattern, status):
     assert trend.recent_situations == 20 and trend.previous_situations == 40
     lines = progression.render_progression(progress)
     assert BY_CODE["OBJ_ABSENT"].label in lines[1]
+
+
+def test_error_without_minute_next_to_one_at_zero(engine):
+    """Même partie, même code : une erreur sans minute et une à 0:00 ne doivent pas faire
+    planter la progression (None comparé à 0)."""
+    _seed_history(engine, [0] * 15)
+    with engine.begin() as conn:
+        for ts in (None, 0):
+            conn.execute(db.error_occurrences.insert().values(
+                situation_id=None, match_id="EUW1_14", puuid="p2", code="OBJ_ABSENT",
+                ts_ms=ts, source="regle", created_at=0))
+    trend, = progression.progression(engine, "p2").trends
+    assert trend.recent_errors == 2
 
 
 def test_disputed_errors_do_not_count(engine):

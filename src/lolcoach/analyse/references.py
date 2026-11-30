@@ -95,20 +95,57 @@ class ChampionReferences:
                     rows = ref["series"].get(name) or [None] * MINUTES
                     if len(rows) != MINUTES:
                         raise ValueError(f"{key} : série {name} incomplète")
-                    series[name] = [None if row is None else [float(v) for v in row]
-                                    for row in rows]
+                    series[name] = [None if row is None else _quartiles(row) for row in rows]
+                n, winrate = int(ref["n"]), _finite(ref["winrate"])
+                if n <= 0 or not 0.0 <= winrate <= 1.0:
+                    raise ValueError(f"{key} : nombre de parties ou taux de victoire impossible")
                 champions[str(key)] = {
-                    "n": int(ref["n"]),
-                    "winrate": float(ref["winrate"]),
+                    "n": n,
+                    "winrate": winrate,
                     "series": series,
-                    "zones": {str(m): {str(z): float(s) for z, s in shares.items()}
-                              for m, shares in (ref.get("zones") or {}).items()},
-                    "metrics": {str(k): float(v) for k, v in ref["metrics"].items()},
+                    "zones": _zones(ref.get("zones") or {}),
+                    "metrics": {str(k): _finite(v) for k, v in ref["metrics"].items()},
                 }
             return ChampionReferences(tuple(str(t) for t in data["tiers"]), champions,
                                       int(data["n_games"]), str(data.get("trained_at", "")))
         except (KeyError, TypeError, ValueError, AttributeError) as exc:
             raise ArtifactError(f"{path} : références illisibles ({exc!r})") from exc
+
+
+# --- Relecture d'un fichier de références (il peut avoir été modifié à la main) ---
+
+def _finite(value: Any) -> float:
+    """Nombre fini : json.loads accepte NaN et Infinity, qui fausseraient les écarts."""
+    number = float(value)
+    if not np.isfinite(number):
+        raise ValueError(f"valeur non finie : {value!r}")
+    return number
+
+
+def _quartiles(row: Any) -> list[float]:
+    """Une ligne [q25, médiane, q75] : trois nombres finis, dans l'ordre."""
+    values = [_finite(v) for v in row]
+    if len(values) != len(QUARTILES) or values != sorted(values):
+        raise ValueError(f"quartiles incohérents : {row!r}")
+    return values
+
+
+def _zones(raw: dict[Any, Any]) -> dict[str, dict[str, float]]:
+    """Minute (1 à MINUTES) -> zone connue -> part (0 à 1). Les noms de zone finissent dans
+    les rapports et les consignes des IA : seuls ceux du code sont acceptés."""
+    zones: dict[str, dict[str, float]] = {}
+    for minute, shares in raw.items():
+        if not 1 <= int(minute) <= MINUTES or str(int(minute)) != str(minute):
+            raise ValueError(f"minute de zone impossible : {minute!r}")
+        checked = {}
+        for zone, share in shares.items():
+            if zone not in jungle.ZONE_LABELS:
+                raise ValueError(f"zone inconnue : {zone!r}")
+            checked[zone] = _finite(share)
+            if not 0.0 <= checked[zone] <= 1.0:
+                raise ValueError(f"part de zone hors de 0 à 1 : {share!r}")
+        zones[str(minute)] = checked
+    return zones
 
 
 @dataclass
@@ -217,14 +254,6 @@ class MinuteGap:
     median: float
     q25: float
     q75: float
-
-    @property
-    def below(self) -> bool:
-        return self.value < self.q25
-
-    @property
-    def above(self) -> bool:
-        return self.value > self.q75
 
 
 @dataclass

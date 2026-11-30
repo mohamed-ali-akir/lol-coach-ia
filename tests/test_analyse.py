@@ -327,6 +327,38 @@ def test_stability_measures_consistent_players_and_rejects_noise(demo):
     assert stability.from_games([("GOLD", g[:9]) for _, g in players], demo.benchmarks) == {}
 
 
+def test_stability_reads_each_match_once(engine):
+    """Même résultat que `player_games` joueur par joueur, en quelques requêtes au lieu de
+    plusieurs par joueur suivi."""
+    from sqlalchemy import event, select
+
+    from lolcoach.analyse import stability
+    from lolcoach.demo import DEMO_PUUID, fill_demo_database
+
+    fill_demo_database(engine, n_matches=60, seed=5)
+    with engine.begin() as conn:
+        others = conn.execute(select(db.participants.c.puuid).distinct()
+                              .where(db.participants.c.puuid != DEMO_PUUID)
+                              .order_by(db.participants.c.puuid).limit(15)).scalars().all()
+        for puuid in others:
+            db.set_player_rank(conn, puuid, "GOLD", "I")
+    puuids = [DEMO_PUUID, *others]
+
+    statements = []
+
+    def count(_conn, _cursor, statement, *_args):
+        statements.append(statement)
+
+    event.listen(engine, "before_cursor_execute", count)
+    games = stability.tracked_games(engine, puuids, 4)
+    event.remove(engine, "before_cursor_execute", count)
+    expected = {p: mt.player_games(engine, p, 4) for p in puuids}
+    assert games == expected and len(games[DEMO_PUUID]) == 4
+    assert sum(len(g) for g in games.values()) > len(puuids)
+    selects = [s for s in statements if s.lstrip().upper().startswith("SELECT")]
+    assert len(selects) <= 6, selects  # liste des parties + un lot de parties
+
+
 def test_spearman_handles_ties():
     """Ex æquo : rang moyen. Une série constante ne dit rien (0), au lieu d'une corrélation
     tirée de l'ordre d'arrivée des valeurs."""
