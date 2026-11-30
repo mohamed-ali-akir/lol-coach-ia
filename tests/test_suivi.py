@@ -161,6 +161,19 @@ def test_ai_analysis_is_validated(engine):
         store.record_ai_analysis(engine, "p2", "EUW1_1", "gemini", {"moments": "x"})
 
 
+def test_reanalysis_only_replaces_its_own_source(engine):
+    """« ia_1 » ne doit pas effacer les moments de « iax1 » : dans un LIKE, « _ » est un
+    joker qui remplace n'importe quel caractère."""
+    _add_game(engine, "EUW1_1", 0)
+    moment = {"moments": [{"minute": "3:00", "resume": "vu", "erreurs": []}]}
+    store.record_ai_analysis(engine, "p2", "EUW1_1", "iax1", moment)
+    store.record_ai_analysis(engine, "p2", "EUW1_1", "ia_1", moment)
+    store.record_ai_analysis(engine, "p2", "EUW1_1", "ia_1", moment)  # réanalyse
+    with engine.connect() as conn:
+        details = sorted(conn.execute(select(db.situations.c.detail)).scalars())
+    assert details == ["[ia_1] vu", "[iax1] vu"]
+
+
 def test_notes_and_reports(engine):
     _add_game(engine, "EUW1_1", 0)
     store.add_note(engine, "p2", "Renekton à 2 PV, j'ai tenté", "EUW1_1", "8:10")
