@@ -23,7 +23,8 @@ from sqlalchemy import Engine, select
 
 from lolcoach import db
 from lolcoach.analyse.benchmarks import Benchmarks, Stability
-from lolcoach.analyse.metrics import GameMetrics, metrics_for, player_games
+from lolcoach.analyse.data import iter_matches
+from lolcoach.analyse.metrics import GameMetrics, compute_game, metrics_for
 
 MIN_GAMES_PER_PLAYER = 10  # parties au poste principal pour qu'un joueur compte
 MIN_RANKS_PER_HALF = 4
@@ -98,5 +99,39 @@ def measure(engine: Engine, benchmarks: Benchmarks, max_players: int = MAX_PLAYE
             .order_by(db.players.c.puuid)
             .limit(max_players)
         ).all()
-    return from_games(((row.tier, player_games(engine, row.puuid, GAMES_READ_PER_PLAYER))
-                       for row in tracked), benchmarks)
+    games = tracked_games(engine, [row.puuid for row in tracked], GAMES_READ_PER_PLAYER)
+    return from_games(((row.tier, games[row.puuid]) for row in tracked), benchmarks)
+
+
+def tracked_games(engine: Engine, puuids: Sequence[str], limit: int
+                  ) -> dict[str, list[GameMetrics]]:
+    """Comme `player_games` pour chaque joueur (ses `limit` dernières parties, de la plus
+    récente à la plus ancienne), mais en une requête pour la liste des parties, puis chaque
+    partie chargée une seule fois par lots : avec 500 joueurs, l'ancienne boucle faisait
+    environ 2 500 requêtes et rechargeait une partie autant de fois qu'elle avait de joueurs
+    suivis."""
+    wanted: dict[str, list[str]] = {puuid: [] for puuid in puuids}
+    part, match = db.participants, db.matches
+    with engine.connect() as conn:
+        rows = conn.execute(
+            select(part.c.puuid, match.c.match_id)
+            .join(match, match.c.match_id == part.c.match_id)
+            .join(db.players, db.players.c.puuid == part.c.puuid)
+            .where(db.players.c.tier.is_not(None), part.c.participant_id.is_not(None))
+            .order_by(part.c.puuid, match.c.game_creation.desc(), match.c.match_id))
+        for puuid, match_id in rows:
+            ids = wanted.get(puuid)
+            if ids is not None and len(ids) < limit:
+                ids.append(match_id)
+    players_of: dict[str, list[str]] = defaultdict(list)
+    for puuid, ids in wanted.items():
+        for match_id in ids:
+            players_of[match_id].append(puuid)
+    computed: dict[tuple[str, str], GameMetrics] = {}
+    for loaded in iter_matches(engine, sorted(players_of)):
+        for puuid in players_of[loaded.match_id]:
+            pid = loaded.pid_of(puuid)
+            if pid is not None:
+                computed[(puuid, loaded.match_id)] = compute_game(loaded, pid)
+    return {puuid: [computed[(puuid, m)] for m in ids if (puuid, m) in computed]
+            for puuid, ids in wanted.items()}
