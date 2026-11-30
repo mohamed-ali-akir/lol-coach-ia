@@ -145,8 +145,13 @@ class CoachTools:
         data: dict[str, Any] = {"texte": result.text}
         if report is not None:
             data["faits"] = report_facts(report)
-            data["erreurs_reperees"] = [error_row(e) for e in tracking.match_errors(
-                self.coach.engine, puuid, report.match_id)]
+            errors = tracking.match_errors(self.coach.engine, puuid, report.match_id)
+            # Comme contexte_coaching : une erreur contestée par le joueur n'est plus une
+            # erreur repérée. Elle reste listée à part, pour pouvoir effacer l'avis.
+            data["erreurs_reperees"] = [error_row(e) for e in errors
+                                        if e["confirmed"] is not False]
+            data["erreurs_contestees"] = [error_row(e) for e in errors
+                                          if e["confirmed"] is False]
             data["notes_du_joueur"] = [
                 {"minute": None if n["ts_ms"] is None else clock(n["ts_ms"]), "texte": n["text"]}
                 for n in tracking.notes(self.coach.engine, puuid, report.match_id)]
@@ -262,7 +267,9 @@ def build_server(tools: CoachTools) -> Any:
     register("dernieres_parties", "Liste des dernières parties du joueur.")
     register("rapport_partie", "Rapport factuel d'une partie (la dernière par défaut) : moments "
                                "clés, jungle, comparaison aux meilleurs joueurs du champion, "
-                               "erreurs repérées, notes du joueur.")
+                               "erreurs repérées, notes du joueur. Les erreurs contestées par "
+                               "le joueur sont à part (erreurs_contestees) : ne pas les "
+                               "lui reprocher.")
     register("contexte_coaching", "Tout ce qu'il faut pour coacher une partie en un appel : "
                                   "faits, erreurs repérées, progression, notes du joueur, "
                                   "fiches validées utiles, catalogue d'erreurs.")
