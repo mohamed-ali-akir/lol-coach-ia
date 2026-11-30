@@ -144,3 +144,7 @@ def test_cli_build(monkeypatch, capsys):
     monkeypatch.setattr(opgg, "champion_build", lambda c, r: (None, "OP.GG injoignable"))
     with pytest.raises(SystemExit, match="injoignable"):
         cli.main(["build", "Belveth", "--role", "JUNGLE"])
+
+
+def test_skills_keep_single_keys_only():
+    assert opgg._skills({"ids": ["Q", "QW", "WER", "E", "", 3]}) == ["Q", "E"]
