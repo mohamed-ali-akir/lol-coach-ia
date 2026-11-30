@@ -1,6 +1,6 @@
 import json
-import os
 import subprocess
+import sys
 
 import pytest
 
@@ -304,7 +304,13 @@ def test_process_name_reads_tasklist_and_ps():
 
 
 def test_process_name_of_a_real_process():
-    """Vrai appel à tasklist (Windows) ou ps : le processus du test lui-même."""
-    name = apres_partie.process_name(os.getpid())
+    """Vrai appel à tasklist (Windows) ou ps, sur un interpréteur Python lancé pour l'occasion
+    (le processus du test lui-même s'appelle « pytest » sous Linux)."""
+    child = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(60)"])
+    try:
+        name = apres_partie.process_name(child.pid)
+    finally:
+        child.kill()
+        child.wait()
     assert name is not None and name.lower().startswith("python")
     assert name.lower() not in apres_partie.GAME_PROCESS_NAMES
