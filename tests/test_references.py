@@ -1,3 +1,5 @@
+import json
+
 import httpx
 import pytest
 from conftest import simulated
@@ -49,6 +51,35 @@ def test_references_use_only_high_tiers(filled, tmp_path, monkeypatch):
     assert loaded.get(champion, role) == ref
     path.write_text(path.read_text().replace('"minutes": 20', '"minutes": 12'))
     with pytest.raises(ArtifactError):
+        refs.ChampionReferences.load(path)
+
+
+def _small_references():
+    rows = [[100.0 * m, 110.0 * m, 120.0 * m] for m in range(1, refs.MINUTES + 1)]
+    ref = {"n": 30, "winrate": 0.5, "series": {"gold": rows},
+           "zones": {"3": {"jungle_alliee": 0.75, "riviere": 0.25}}, "metrics": {"kda": 3.0}}
+    return refs.ChampionReferences(refs.HIGH_TIERS, {"LeeSin|JUNGLE": ref}, 30)
+
+
+@pytest.mark.parametrize("damage", [
+    lambda r: r["series"]["gold"].__setitem__(4, [1.0, 2.0]),  # ligne trop courte
+    lambda r: r["series"]["gold"].__setitem__(4, [3.0, 2.0, 1.0]),  # quartiles à l'envers
+    lambda r: r["series"]["gold"].__setitem__(4, [1.0, float("nan"), 3.0]),
+    lambda r: r["metrics"].__setitem__("kda", float("inf")),
+    lambda r: r.__setitem__("winrate", 1.5),
+    lambda r: r.__setitem__("n", 0),
+    lambda r: r["zones"]["3"].__setitem__("<script>", 0.1),  # zone inconnue
+    lambda r: r["zones"]["3"].__setitem__("riviere", 2.0),
+    lambda r: r["zones"].__setitem__("99", {"riviere": 1.0}),
+])
+def test_damaged_references_are_refused(tmp_path, damage):
+    path = tmp_path / "references.json"
+    _small_references().save(path)
+    data = json.loads(path.read_text(encoding="utf-8"))
+    refs.ChampionReferences.load(path)  # intact, le fichier se relit
+    damage(data["champions"]["LeeSin|JUNGLE"])
+    path.write_text(json.dumps(data), encoding="utf-8")  # NaN et Infinity passent en JSON
+    with pytest.raises(ArtifactError, match="illisibles"):
         refs.ChampionReferences.load(path)
 
 
