@@ -59,12 +59,6 @@ class ErrorTrend:
     def recent_rate(self) -> float | None:
         return self.recent_errors / self.recent_situations if self.recent_situations else None
 
-    @property
-    def previous_rate(self) -> float | None:
-        if not self.previous_situations:
-            return None
-        return self.previous_errors / self.previous_situations
-
     def as_dict(self) -> dict[str, Any]:
         return {
             "code": self.code, "nom": self.label, "statut": self.status,
@@ -82,9 +76,6 @@ class Progression:
     puuid: str
     games: int  # parties analysées prises en compte
     trends: list[ErrorTrend]
-
-    def by_status(self, status: str) -> list[ErrorTrend]:
-        return [t for t in self.trends if t.status == status]
 
 
 def _games(engine: Engine, puuid: str, limit: int) -> list[str]:
