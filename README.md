@@ -30,7 +30,13 @@ Les moments qui ont coûté le plus cher
   À retenir : Note ce qui a fait perdre le duel (niveau, objets, sorts d'invocateur en recharge)…
 ```
 
+## Stack
+
+Python 3.11 ou plus. SQLAlchemy et Alembic (SQLite par défaut, MySQL ou MariaDB possibles), scikit-learn et numpy pour les modèles, httpx pour l'API Riot, FastAPI pour l'API locale, un serveur MCP pour Claude ; IA facultatives : Gemini, Claude. Détail des choix dans [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
+
 ## Essayer sans clé Riot
+
+Il faut Python 3.11 ou plus (`git` aussi, pour le relais de fiches).
 
 ```bash
 python -m venv .venv
