@@ -218,7 +218,9 @@ def record_ai_analysis(engine: Engine, puuid: str, match_id: str, source: str,
         conn.execute(delete(occ).where(occ.c.match_id == match_id, occ.c.puuid == puuid,
                                        occ.c.source == source))
         conn.execute(delete(sit).where(sit.c.match_id == match_id, sit.c.puuid == puuid,
-                                       sit.c.source == AI, sit.c.detail.like(f"[{source}]%")))
+                                       sit.c.source == AI,
+                                       # autoescape : un « _ » de la source n'est pas un joker
+                                       sit.c.detail.startswith(f"[{source}]", autoescape=True)))
         accepted = 0
         for moment in moments[:MAX_AI_ERRORS]:
             if not isinstance(moment, dict):
