@@ -13,6 +13,8 @@ Exemples (le puuid est affiché par « lolcoach-collecte joueur ») :
     lolcoach-coach erreurs PUUID                 # progression : erreurs récurrentes, corrigées…
     lolcoach-coach erreurs PUUID --partie EUW1_7123456789
     lolcoach-coach erreurs PUUID --contester 12  # « ce n'était pas une erreur »
+    lolcoach-coach erreurs PUUID --propositions  # erreurs proposées par l'IA, hors catalogue
+    lolcoach-coach erreurs PUUID --refuser 4     # ou --accepter 4 (à ajouter au catalogue)
     lolcoach-coach note PUUID "j'ai gank top car Renekton à 2 PV" --partie EUW1_… --minute 8:10
     lolcoach-coach catalogue                     # les erreurs suivies et leurs codes
     lolcoach-coach build Belveth --role JUNGLE   # build du patch en cours d'après op.gg
@@ -101,6 +103,10 @@ def build_parser() -> argparse.ArgumentParser:
     opinion.add_argument("--confirmer", type=int, metavar="NUMERO")
     opinion.add_argument("--propositions", action="store_true",
                          help="erreurs proposées par l'IA, hors catalogue")
+    opinion.add_argument("--accepter", type=int, metavar="NUMERO",
+                         help="garder une proposition (à ajouter ensuite au catalogue)")
+    opinion.add_argument("--refuser", type=int, metavar="NUMERO",
+                         help="écarter une proposition")
 
     p_note = sub.add_parser("note", help="ajouter du contexte que le coach ne peut pas deviner")
     p_note.add_argument("puuid")
@@ -149,12 +155,19 @@ def _run_tracking(coach: Coach, args: argparse.Namespace) -> None:
         number = args.contester if args.contester is not None else args.confirmer
         done = tracking.set_opinion(coach.engine, args.puuid, number, args.contester is None)
         print("Avis enregistré." if done else "Aucune erreur avec ce numéro.")
+    elif args.accepter is not None or args.refuser is not None:
+        number = args.accepter if args.accepter is not None else args.refuser
+        status = "acceptee" if args.accepter is not None else "refusee"
+        done = tracking.set_proposal_status(coach.engine, args.puuid, number, status)
+        print("Proposition examinée." if done else "Aucune proposition avec ce numéro.")
     elif args.propositions:
         found = tracking.proposals(coach.engine, args.puuid)
         if not found:
             print("Aucune proposition en attente.")
         for p in found:
             print(f"n° {p['id']} {p['label']} ({p['source']}) : {p['description']}")
+        if found:
+            print("\nPour en finir avec une proposition : --accepter NUMERO ou --refuser NUMERO.")
     elif args.partie:
         validate_match_id(args.partie)
         errors = tracking.match_errors(coach.engine, args.puuid, args.partie)

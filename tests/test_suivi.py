@@ -74,7 +74,7 @@ def test_death_before_enemy_objective():
     assert "OBJ_ABSENT" not in codes(found)  # mort, pas absent
 
 
-def test_jungle_rules_with_references(monkeypatch):
+def test_jungle_rules_with_references():
     match = blank_match()
     match.jungle_cs[:, 2] = np.arange(21) * 2  # très lent : 7 monstres à 3:30
     match.jungle_cs[:, 7] = np.arange(21) * 5
@@ -159,6 +159,33 @@ def test_ai_analysis_is_validated(engine):
         store.record_ai_analysis(engine, "p2", "EUW1_1", "Pas une source !", payload)
     with pytest.raises(store.TrackingError):
         store.record_ai_analysis(engine, "p2", "EUW1_1", "gemini", {"moments": "x"})
+
+
+def test_ai_proposals_can_be_accepted_or_refused(engine, monkeypatch, capsys, tmp_path):
+    _add_game(engine, "EUW1_1", 0, DEMO_PUUID)
+    payload = {"moments": [], "propositions": [{"nom": "Smite gardé trop tôt", "description": "a"},
+                                               {"nom": "Ward oubliée", "description": "b"}]}
+    store.record_ai_analysis(engine, DEMO_PUUID, "EUW1_1", "gemini", payload)
+    first, second = (p["id"] for p in store.proposals(engine, DEMO_PUUID))
+    assert not store.set_proposal_status(engine, "autre", first, "refusee")  # pas à lui
+    with pytest.raises(store.TrackingError):
+        store.set_proposal_status(engine, DEMO_PUUID, first, "peut-etre")
+
+    monkeypatch.setenv("DATABASE_URL", engine.url.render_as_string(hide_password=False))
+    monkeypatch.setenv("LOLCOACH_MODELS_DIR", str(tmp_path))
+    coach_cli.main(["erreurs", DEMO_PUUID, "--propositions"])
+    assert "--accepter NUMERO" in capsys.readouterr().out
+    coach_cli.main(["erreurs", DEMO_PUUID, "--refuser", str(first)])
+    assert "Proposition examinée." in capsys.readouterr().out
+    coach_cli.main(["erreurs", DEMO_PUUID, "--accepter", str(second)])
+    coach_cli.main(["erreurs", DEMO_PUUID, "--accepter", "999"])
+    assert "Aucune proposition avec ce numéro." in capsys.readouterr().out
+    assert store.proposals(engine, DEMO_PUUID) == []
+    assert [p["label"] for p in store.proposals(engine, DEMO_PUUID, "acceptee")] == ["Ward oubliée"]
+    assert [p["label"] for p in store.proposals(engine, DEMO_PUUID, "refusee")] == [
+        "Smite gardé trop tôt"]
+    with pytest.raises(SystemExit):  # un seul avis à la fois
+        coach_cli.main(["erreurs", DEMO_PUUID, "--accepter", "1", "--refuser", "2"])
 
 
 def test_reanalysis_only_replaces_its_own_source(engine):
@@ -269,3 +296,13 @@ def test_coach_tracking_end_to_end(demo_coach, monkeypatch, capsys, tmp_path):
     capsys.readouterr()
     with pytest.raises(SystemExit):
         coach_cli.main(["note", DEMO_PUUID, "x", "--minute", "pas une minute"])
+
+
+def test_ai_cannot_record_rule_errors(engine):
+    # Les règles repèrent déjà MORT_ISOLEE dans la timeline : la même mort compterait double.
+    _add_game(engine, "EUW1_1", 0)
+    payload = {"erreurs": [{"code": "MORT_ISOLEE", "minute": "5:00"},
+                           {"code": "JGL_FACECHECK", "minute": "6:00"}]}
+    record = store.record_ai_analysis(engine, "p2", "EUW1_1", "gemini", payload)
+    assert record.errors == 1 and "MORT_ISOLEE" in record.ignored[0]
+    assert [e["code"] for e in store.match_errors(engine, "p2", "EUW1_1")] == ["JGL_FACECHECK"]
