@@ -158,7 +158,9 @@ def progression(engine: Engine, puuid: str) -> Progression:
         latest_rank = min(e[0] for e in found)
         in_latest_only = latest_rank == 0 and all(e[0] == 0 for e in found)
         # Situations rencontrées depuis la dernière erreur (les plus récentes d'abord).
-        last = min(found)
+        # Clé explicite : comparer les tuples entiers comparerait aussi la minute brute,
+        # None pour une erreur sans minute contre 0 pour une erreur à 0:00 (TypeError).
+        last = min(found, key=lambda e: (e[0], e[1]))
         clean_streak = sum(1 for s in timeline if (s[0], s[1]) < (last[0], last[1]))
         needed = FIXED_SITUATIONS.get(error_type.situation, FIXED_DEFAULT)
         status = _status(len(recent), recent_sit, len(previous), prev_sit, games_with_error,

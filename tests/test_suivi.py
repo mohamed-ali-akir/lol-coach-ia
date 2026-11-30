@@ -223,6 +223,19 @@ def test_progression_statuses(engine, pattern, status):
     assert BY_CODE["OBJ_ABSENT"].label in lines[1]
 
 
+def test_error_without_minute_next_to_one_at_zero(engine):
+    """Même partie, même code : une erreur sans minute et une à 0:00 ne doivent pas faire
+    planter la progression (None comparé à 0)."""
+    _seed_history(engine, [0] * 15)
+    with engine.begin() as conn:
+        for ts in (None, 0):
+            conn.execute(db.error_occurrences.insert().values(
+                situation_id=None, match_id="EUW1_14", puuid="p2", code="OBJ_ABSENT",
+                ts_ms=ts, source="regle", created_at=0))
+    trend, = progression.progression(engine, "p2").trends
+    assert trend.recent_errors == 2
+
+
 def test_disputed_errors_do_not_count(engine):
     _seed_history(engine, [0] * 14 + [1])
     with engine.begin() as conn:
