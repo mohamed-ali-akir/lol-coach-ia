@@ -23,11 +23,10 @@ from lolcoach.client_lol import riot_ssl_context
 
 # Phases de la partie (/lol-gameflow/v1/gameflow-phase) qui suivent la fin d'une partie.
 END_PHASES = frozenset({"PreEndOfGame", "EndOfGame"})
-IN_GAME_PHASES = frozenset({"InProgress", "Reconnect", "WaitingForStats"})
-# États d'un replay (/lol-replays/v1/metadata/{id}).
+# États d'un replay (/lol-replays/v1/metadata/{id}). Les autres (checking, downloading,
+# found) veulent dire « patiente » : `wait_replay_ready` attend simplement.
 REPLAY_READY = "watch"
 REPLAY_DOWNLOADABLE = frozenset({"download", "retryDownload"})
-REPLAY_BUSY = frozenset({"checking", "downloading", "found"})
 REPLAY_UNAVAILABLE = frozenset({"incompatible", "missingOrExpired", "lost", "unsupported",
                                 "error"})
 REPLAY_COMPONENT = "replay-button_match-history"  # valeur que le client lui-même envoie

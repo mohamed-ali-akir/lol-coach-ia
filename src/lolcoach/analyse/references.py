@@ -218,14 +218,6 @@ class MinuteGap:
     q25: float
     q75: float
 
-    @property
-    def below(self) -> bool:
-        return self.value < self.q25
-
-    @property
-    def above(self) -> bool:
-        return self.value > self.q75
-
 
 @dataclass
 class Comparison:
