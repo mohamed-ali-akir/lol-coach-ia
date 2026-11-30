@@ -85,7 +85,7 @@ lolcoach-auto verifier               # client, Replay API, IA : tout est-il prê
 lolcoach-auto surveiller --replay    # laisse tourner pendant que tu joues
 ```
 
-À chaque fin de partie classée :
+À chaque fin de partie (classée ou normale ; une partie sans rôle, comme l'ARAM, est écartée) :
 
 1. la partie est récupérée chez Riot (elle y apparaît quelques minutes après) ;
 2. les erreurs du catalogue sont repérées dans la timeline, les moments clés choisis (morts les
@@ -112,8 +112,8 @@ Un replay ne se lit que sur le patch où la partie a été jouée : analyse tes 
   `LOLCOACH_REDACTEUR_MODEL`), clé `GEMINI_API_KEY`. Payant à l'usage, sans offre gratuite pour
   Argon d'après la documentation de Google.
 - `agy` : Gemini par la ligne de commande Google Antigravity (`agy -p`), avec ton compte : c'est
-  ton relais. La commande lancée est `agy -p <consigne> --output-format json --json-schema
-  <fichier>` ; pour la changer (modèle, options de permission), définis `LOLCOACH_VISION_CMD`
+  ton relais. La commande lancée est `agy -p <consigne> --output-format json`, avec `--json-schema
+  <fichier>` en plus pour la vision ; pour la changer (modèle, options de permission), définis `LOLCOACH_VISION_CMD`
   ou `LOLCOACH_REDACTEUR_CMD`. En mode non interactif, `agy` refuse les outils non autorisés :
   s'il ne lit pas les images, autorise la lecture de fichiers dans ses réglages.
 - `claude-code` : `claude -p … --tools Read --allowedTools Read --strict-mcp-config`, avec ton
@@ -142,7 +142,9 @@ LOLCOACH_REDACTEUR=claude-code
 - L'IA de vision ne peut enregistrer que des **codes du catalogue** (`lolcoach-coach catalogue`),
   avec une minute valide et une confiance entre 0 et 1 ; le reste est écarté et listé. Une erreur
   qu'elle croit nouvelle devient une **proposition** (`lolcoach-coach erreurs PUUID
-  --propositions`), jamais une erreur.
+  --propositions`), jamais une erreur. Tu l'examines avec `--accepter NUMERO` ou
+  `--refuser NUMERO` : elle quitte la liste. Accepter ne l'ajoute pas au catalogue, qui vit dans
+  le code (`suivi/catalogue.py`) : c'est une note pour l'y ajouter à la main.
 - Un rapport rédigé qui cite des nombres absents des données porte la mention « À vérifier ».
 - Tu peux contester une erreur : `lolcoach-coach erreurs PUUID --contester 12`. Elle ne compte
   plus dans ta progression.
