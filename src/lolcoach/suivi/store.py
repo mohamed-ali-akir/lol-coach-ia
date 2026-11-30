@@ -199,6 +199,10 @@ def record_ai_analysis(engine: Engine, puuid: str, match_id: str, source: str,
         if code not in BY_CODE:
             record.ignored.append(f"code inconnu {code[:40]!r} (à proposer plutôt)")
             return None
+        if BY_CODE[code].detected_by != AI:
+            # Les règles le repèrent déjà dans la timeline : la même erreur compterait deux fois.
+            record.ignored.append(f"{code} : repéré par les règles, pas par l'IA")
+            return None
         try:
             ts = parse_clock(raw.get("minute"))
             confidence = raw.get("confiance")
@@ -329,6 +333,22 @@ def reports(engine: Engine, puuid: str, match_id: str | None = None, limit: int 
         query = query.where(table.c.match_id == match_id)
     with engine.connect() as conn:
         return [dict(row) for row in conn.execute(query).mappings()]
+
+
+PROPOSAL_STATUSES = ("a_examiner", "acceptee", "refusee")
+
+
+def set_proposal_status(engine: Engine, puuid: str, proposal_id: int, status: str) -> bool:
+    """Le joueur accepte ou refuse une erreur proposée par l'IA : elle quitte la liste « à
+    examiner ». Accepter ne l'ajoute pas au catalogue (il vit dans le code) : c'est une note
+    pour l'y ajouter à la main."""
+    if status not in PROPOSAL_STATUSES:
+        raise TrackingError(f"statut inconnu : {status}")
+    table = db.error_proposals
+    with engine.begin() as conn:
+        result = conn.execute(update(table).where(table.c.id == proposal_id,
+                                                  table.c.puuid == puuid).values(status=status))
+    return bool(result.rowcount)
 
 
 def proposals(engine: Engine, puuid: str, status: str = "a_examiner") -> list[dict[str, Any]]:

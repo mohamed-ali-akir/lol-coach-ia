@@ -137,6 +137,12 @@ def test_sync_player_fetches_rank_and_matches(engine):
     # Deuxième passage : rien à retélécharger.
     _, again = pipeline.sync_player(riot, engine, None, "Mon Pseudo#EUW", count=2)
     assert again.saved == 0 and again.already_known == 2
+    # Une partie plus ancienne que les `count` dernières, demandée exprès (lolcoach-auto partie
+    # --partie) : elle est téléchargée aussi, sinon le rapport ne la trouve pas.
+    _, older = pipeline.sync_player(riot, engine, None, "Mon Pseudo#EUW", count=2, also="SIM1_3")
+    assert older.saved == 1 and older.already_known == 2
+    with engine.connect() as conn:
+        assert db.has_match(conn, "SIM1_3")
 
 
 @pytest.mark.parametrize("bad", ["SansTag", "#EUW", "Pseudo#", "x" * 40 + "#EUW"])

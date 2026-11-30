@@ -3,6 +3,8 @@ côté cloud, une copie côté PC), seule l'IA est simulée."""
 
 import json
 import subprocess
+import sys
+import time
 
 import pytest
 
@@ -187,6 +189,31 @@ def test_only_one_relay_per_repository(repos):
         pass
 
 
+def test_lock_of_a_killed_relay_is_released(tmp_path):
+    # Fermer la fenêtre du relais tue Python sans passer par `finally` : le relais suivant
+    # doit pouvoir démarrer quand même.
+    code = ("import sys, time; from pathlib import Path; from lolcoach import relais; "
+            "verrou = relais.single_instance(Path(sys.argv[1])); verrou.__enter__(); "
+            "print('pret', flush=True); time.sleep(60)")
+    child = subprocess.Popen([sys.executable, "-c", code, str(tmp_path)],
+                             stdout=subprocess.PIPE, text=True)
+    try:
+        assert child.stdout is not None and child.stdout.readline().strip() == "pret"
+        with pytest.raises(relais.RelayError, match="tourne déjà"), \
+                relais.single_instance(tmp_path):
+            pass
+    finally:
+        child.kill()
+        child.wait(timeout=10)
+    for _ in range(50):  # Windows rend le verrou d'un processus tué un instant après sa fin
+        try:
+            with relais.single_instance(tmp_path):
+                return
+        except relais.RelayError:
+            time.sleep(0.1)
+    pytest.fail("verrou jamais rendu")
+
+
 def test_watch_once_processes_everything_waiting(repos, capsys):
     cloud, pc, tmp = repos
     relais.request_cards(cloud, "https://youtu.be/AAAAAAAAAAA", "JUNGLE")
@@ -242,3 +269,18 @@ def test_same_cards_are_never_written_twice(repos):
         relais.process_one(pc, state, FakeAsker())
         relais.read_answers(cloud, folder=tmp / "fiches")
     assert len(load_cards(tmp / "fiches")[0]) == 1
+
+
+def test_git_read_failure_is_a_relay_error(tmp_path, monkeypatch):
+    # Un git bloqué pendant la lecture ne doit pas arrêter la surveillance (qui n'attrape que
+    # RelayError).
+    git = relais.Git(tmp_path, "origin")
+
+    def fake_run(args, **kwargs):
+        if "-s" in args:
+            return subprocess.CompletedProcess(args, 0, b"10", b"")
+        raise subprocess.TimeoutExpired(args, 1)
+
+    monkeypatch.setattr(relais.subprocess, "run", fake_run)
+    with pytest.raises(relais.RelayError, match="cat-file"):
+        git.read("abc", "demande.json", 100)

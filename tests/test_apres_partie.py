@@ -8,8 +8,10 @@ from lolcoach import apres_partie, fiches_cli
 from lolcoach.client_lol.lcu import Lockfile
 from lolcoach.client_lol.replay import Capture, Moment
 from lolcoach.coach.service import Coach
+from lolcoach.config import ConfigError
 from lolcoach.connaissances import load_cards
 from lolcoach.demo import DEMO_PUUID, fill_demo_database
+from lolcoach.modele.logistic import ArtifactError
 from lolcoach.riot import RiotNotFound
 from lolcoach.suivi import store
 
@@ -168,7 +170,10 @@ def test_watcher_triggers_once_per_game():
     assert ended == [555]  # la même partie n'est pas analysée deux fois
 
 
-def test_watcher_survives_a_game_that_cannot_be_analysed():
+@pytest.mark.parametrize("error", [
+    ValueError("Le joueur n'a pas de partie EUW1_1 dans la base."),
+    ArtifactError("modèle abîmé"), ConfigError("LOLCOACH_RIOT_ID absent")])
+def test_watcher_survives_a_game_that_cannot_be_analysed(error):
     """Une donnée refusée (TrackingError, une ValueError) pendant l'analyse d'une partie
     arrêtait toute la surveillance : les parties suivantes n'étaient plus analysées."""
     phases = iter(["EndOfGame", "None", "EndOfGame"])
@@ -194,7 +199,7 @@ def test_watcher_survives_a_game_that_cannot_be_analysed():
     def on_game_end(game_id):
         analysed.append(game_id)
         if game_id == 1:
-            raise ValueError("Le joueur n'a pas de partie EUW1_1 dans la base.")
+            raise error
 
     watcher = apres_partie.Watcher(on_game_end, sleep=lambda s: None,
                                    lockfile_reader=lambda: Lockfile(1, 2, "pw", "https"),
@@ -314,3 +319,15 @@ def test_process_name_of_a_real_process():
         child.wait()
     assert name is not None and name.lower().startswith("python")
     assert name.lower() not in apres_partie.GAME_PROCESS_NAMES
+
+
+def test_cards_with_badly_typed_champions(tmp_path):
+    # Une réponse d'IA mal typée ne doit ni planter l'import ni découper un nom en lettres.
+    body = "Une fiche assez longue pour passer le seuil de quarante caractères."
+    answer = {"fiches": [
+        {"titre": "Nombre", "role": "JUNGLE", "contenu": body, "champions": 3},
+        {"titre": "Chaîne", "role": "JUNGLE", "contenu": body, "champions": "Lee Sin"},
+        {"titre": "Liste", "role": "JUNGLE", "contenu": body, "champions": ["Lee Sin", " "]},
+    ]}
+    cards = fiches_cli.cards_from_answer(answer, "youtube:abc", "JUNGLE", set())
+    assert [c.champions for c in cards] == [[], [], ["Lee Sin"]]

@@ -263,11 +263,15 @@ def sync_player(
     archive: RawArchive | None,
     riot_id: str,
     count: int = 20,
+    also: str | None = None,
 ) -> tuple[str, CollectStats]:
     """Met à jour un joueur précis : son rang et ses `count` dernières parties, toutes files
     de la Faille confondues (classée, Flex, normales, Swiftplay) : le coach analyse aussi tes
     normales. Les parties sans rôle (ARAM, Arena) sont écartées à la lecture, et seules les
-    classées solo servent à entraîner les modèles (`analyse.data.all_match_ids`)."""
+    classées solo servent à entraîner les modèles (`analyse.data.all_match_ids`).
+
+    `also` : une partie précise à télécharger en plus, même si elle est plus ancienne que les
+    `count` dernières (`lolcoach-auto partie --partie`)."""
     game_name, tag_line = parse_riot_id(riot_id)
     puuid = client.account_by_riot_id(game_name, tag_line).get("puuid")
     if not isinstance(puuid, str) or not puuid:
@@ -278,6 +282,8 @@ def sync_player(
 
     stats = CollectStats(players=1)
     match_ids = client.match_ids(puuid, queue=None, count=count)
+    if also is not None and also not in match_ids:
+        match_ids = [*match_ids, also]
     _collect_ids(client, engine, archive, match_ids, tier, stats)
     with engine.begin() as conn:
         db.mark_player_fetched(conn, puuid)

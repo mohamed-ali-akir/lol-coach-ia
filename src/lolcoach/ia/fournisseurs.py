@@ -84,6 +84,7 @@ class TextProvider(Protocol):
 # --- Extraction des réponses ---
 
 _FENCE_RE = re.compile(r"```(?:json)?\s*(\{.*?\})\s*```", re.DOTALL)
+_ENVELOPE_TEXT_KEYS = ("result", "response", "text", "output")
 
 
 def extract_json(text: str) -> dict[str, Any]:
@@ -108,6 +109,11 @@ def extract_json(text: str) -> dict[str, Any]:
         inner = _envelope_payload(candidate)
         if inner is not None:
             return inner
+        if candidate.get("is_error") is True or any(
+                isinstance(candidate.get(key), str) for key in _ENVELOPE_TEXT_KEYS):
+            # Enveloppe sans objet JSON dedans (refus, quota, prose) : la rendre telle quelle
+            # passait pour une analyse sans aucune erreur vue.
+            raise AIError("la réponse de l'IA ne contient pas d'objet JSON")
         return candidate
     raise AIError("la réponse ne contient pas d'objet JSON")
 
@@ -117,7 +123,7 @@ def _envelope_payload(data: dict[str, Any]) -> dict[str, Any] | None:
     for key in ("structured_output", "structuredOutput", "structured_result"):
         if isinstance(data.get(key), dict):
             return dict(data[key])
-    for key in ("result", "response", "text", "output"):
+    for key in _ENVELOPE_TEXT_KEYS:
         value = data.get(key)
         if isinstance(value, dict):
             return value
