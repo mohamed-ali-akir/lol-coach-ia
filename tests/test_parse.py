@@ -1,3 +1,4 @@
+import pytest
 from conftest import make_match, simulated
 
 from lolcoach.collecte.parse import parse_match, patch_from_version
@@ -61,6 +62,25 @@ def test_unexpected_format_is_rejected_not_raised():
     assert parse_match(dto) is None
     assert parse_match({"info": "n'importe quoi"}) is None
     assert parse_match({}) is None
+
+
+@pytest.mark.parametrize("puuid", [None, "", "x" * 79, "SAME"])
+def test_missing_or_repeated_puuid_is_rejected(puuid):
+    """Sans ce contrôle, str(None) donnait « None » et l'écriture en base échouait."""
+    dto = make_match()
+    players = dto["info"]["participants"]
+    players[0]["puuid"] = puuid
+    if puuid == "SAME":
+        players[1]["puuid"] = "SAME"
+    assert parse_match(dto) is None
+
+
+def test_non_finite_optional_stat_does_not_reject_the_match():
+    dto = make_match()
+    dto["info"]["participants"][0]["wardsPlaced"] = float("nan")
+    dto["info"]["participants"][0]["challenges"] = {"soloKills": float("inf")}
+    _, rows = parse_match(dto)
+    assert rows[0]["wards_placed"] is None and rows[0]["solo_kills"] is None
 
 
 def test_bad_optional_stat_is_ignored():

@@ -7,12 +7,14 @@ collecte de plusieurs heures : l'API évolue, le code doit le tolérer.
 from __future__ import annotations
 
 import logging
+import math
 from typing import Any
 
 log = logging.getLogger(__name__)
 
 POSITIONS = ("TOP", "JUNGLE", "MIDDLE", "BOTTOM", "UTILITY")
 MIN_DURATION_S = 15 * 60  # en dessous : remake ou abandon anticipé, inutile pour apprendre
+MAX_PUUID = 78  # longueur de la colonne `puuid` (identifiant Riot de 78 caractères)
 
 ParsedMatch = tuple[dict[str, Any], list[dict[str, Any]]]
 
@@ -24,8 +26,12 @@ def patch_from_version(game_version: str) -> str:
 
 
 def _optional_int(value: Any) -> int | None:
-    """Convertit une stat facultative ; None si elle manque ou n'est pas un nombre."""
+    """Convertit une stat facultative ; None si elle manque ou n'est pas un nombre fini.
+    (json.loads accepte NaN et Infinity : int() les refuserait et la partie entière serait
+    écartée pour une seule statistique facultative.)"""
     if isinstance(value, bool) or not isinstance(value, int | float):
+        return None
+    if not math.isfinite(value):
         return None
     return int(value)
 
@@ -62,6 +68,12 @@ def _parse_match(dto: dict[str, Any]) -> ParsedMatch | None:
     if sorted(p["participantId"] for p in players) != list(range(1, 11)):
         return None
     if sorted(p["teamId"] for p in players) != [100] * 5 + [200] * 5:
+        return None
+    # Identifiant de joueur absent, trop long pour la colonne ou répété : la partie ferait
+    # échouer l'écriture en base (str(None) donnerait « None » à plusieurs joueurs).
+    puuids = [p.get("puuid") for p in players]
+    if (any(not isinstance(u, str) or not 0 < len(u) <= MAX_PUUID for u in puuids)
+            or len(set(puuids)) != len(puuids)):
         return None
 
     winners = {p["teamId"] for p in players if p["win"]}

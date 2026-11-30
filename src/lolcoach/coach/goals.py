@@ -23,8 +23,6 @@ from lolcoach.analyse.diagnostic import Diagnostic
 from lolcoach.analyse.metrics import METRICS_BY_KEY, ROLES, Metric, player_games_since
 
 ACTIVE, REACHED, MISSED, DROPPED = "actif", "atteint", "manque", "abandonne"
-STATUS_LABELS = {ACTIVE: "en cours", REACHED: "atteint", MISSED: "manqué",
-                 DROPPED: "abandonné"}
 MAX_ACTIVE = 3
 DEFAULT_WINDOW = 10
 MIN_WINDOW, MAX_WINDOW = 3, 50

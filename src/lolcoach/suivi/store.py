@@ -11,7 +11,6 @@ from __future__ import annotations
 import json
 import re
 import time
-from collections.abc import Sequence
 from dataclasses import dataclass
 from typing import Any
 
@@ -219,7 +218,9 @@ def record_ai_analysis(engine: Engine, puuid: str, match_id: str, source: str,
         conn.execute(delete(occ).where(occ.c.match_id == match_id, occ.c.puuid == puuid,
                                        occ.c.source == source))
         conn.execute(delete(sit).where(sit.c.match_id == match_id, sit.c.puuid == puuid,
-                                       sit.c.source == AI, sit.c.detail.like(f"[{source}]%")))
+                                       sit.c.source == AI,
+                                       # autoescape : un « _ » de la source n'est pas un joker
+                                       sit.c.detail.startswith(f"[{source}]", autoescape=True)))
         accepted = 0
         for moment in moments[:MAX_AI_ERRORS]:
             if not isinstance(moment, dict):
@@ -338,16 +339,6 @@ def proposals(engine: Engine, puuid: str, status: str = "a_examiner") -> list[di
             .order_by(table.c.id)).mappings()]
 
 
-def set_proposal_status(engine: Engine, puuid: str, proposal_id: int, status: str) -> bool:
-    if status not in ("acceptee", "refusee", "a_examiner"):
-        raise TrackingError(f"statut inconnu : {status!r}")
-    table = db.error_proposals
-    with engine.begin() as conn:
-        result = conn.execute(update(table).where(table.c.id == proposal_id,
-                                                  table.c.puuid == puuid).values(status=status))
-    return bool(result.rowcount)
-
-
 def match_errors(engine: Engine, puuid: str, match_id: str) -> list[dict[str, Any]]:
     """Erreurs d'une partie, dans l'ordre du temps."""
     occ = db.error_occurrences
@@ -355,12 +346,3 @@ def match_errors(engine: Engine, puuid: str, match_id: str) -> list[dict[str, An
         rows = conn.execute(select(occ).where(occ.c.puuid == puuid, occ.c.match_id == match_id)
                             .order_by(occ.c.ts_ms, occ.c.id)).mappings().all()
     return [dict(row) for row in rows]
-
-
-def analysed_matches(conn: Connection, puuid: str, limit: int) -> Sequence[Any]:
-    """Parties analysées du joueur, de la plus récente à la plus ancienne."""
-    table = db.error_analyses
-    return conn.execute(select(table.c.match_id, table.c.game_creation, table.c.role)
-                        .where(table.c.puuid == puuid)
-                        .order_by(table.c.game_creation.desc(), table.c.match_id)
-                        .limit(limit)).all()

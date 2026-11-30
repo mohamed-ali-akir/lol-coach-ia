@@ -169,10 +169,14 @@ class WinProbModel:
             if any(m.features != FEATURES for m in models):
                 raise ValueError("variables différentes de cette version : relance "
                                  "lolcoach-entrainer")
+            metrics = {str(k): float(v) for k, v in data["metrics"].items()}
+            by_bucket = {str(k): float(v) for k, v in data.get("by_bucket", {}).items()}
+            # json.loads accepte NaN et Infinity : un tel fichier rendrait des probabilités
+            # et un score de Brier sans aucun sens.
+            if not np.all(np.isfinite([*centers, *metrics.values(), *by_bucket.values()])):
+                raise ValueError("valeur non finie (NaN ou infini)")
             return WinProbModel(
-                centers, models,
-                {k: float(v) for k, v in data["metrics"].items()},
-                {str(k): float(v) for k, v in data.get("by_bucket", {}).items()},
+                centers, models, metrics, by_bucket,
                 int(data.get("n_matches", 0)), str(data.get("trained_at", "")),
             )
         except (KeyError, TypeError, ValueError, AttributeError) as exc:

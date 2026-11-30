@@ -15,7 +15,9 @@ Fournisseurs (variables LOLCOACH_VISION et LOLCOACH_REDACTEUR) :
                   LOLCOACH_REDACTEUR_CMD (voir `CommandProvider`).
 
 Tout ce qui revient d'une IA est relu et validé ailleurs (`suivi/store.py`) : ici, on se
-contente de l'appeler et d'extraire sa réponse.
+contente de l'appeler et d'extraire sa réponse. Les commandes (agy, claude -p, commande) ne
+reçoivent pas les clés du projet (voir `SECRET_ENV_VARS`) : `claude -p` reste toujours sur
+l'abonnement.
 """
 
 from __future__ import annotations
@@ -29,7 +31,7 @@ import shutil
 import subprocess
 import tempfile
 import time
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from pathlib import Path
 from typing import Any, Protocol
 
@@ -184,10 +186,28 @@ def resolve_command(name: str, os_name: str = os.name) -> str:
                   "LOLCOACH_VISION_CMD")
 
 
+# Clés et secrets du projet, jamais transmis aux commandes d'IA. `claude -p` qui trouve
+# ANTHROPIC_API_KEY facture l'API au lieu de l'abonnement ; agy qui trouve une clé Gemini
+# peut faire de même avec le compte Google ; et aucune de ces commandes n'a besoin de la clé
+# Riot, du jeton de l'API locale ou du mot de passe de la base.
+SECRET_ENV_VARS = frozenset({
+    "ANTHROPIC_API_KEY", "RIOT_API_KEY", "GEMINI_API_KEY", "GOOGLE_API_KEY",
+    "LOLCOACH_API_TOKEN", "DATABASE_URL",
+})
+
+
+def command_env(environ: Mapping[str, str] | None = None) -> dict[str, str]:
+    """Environnement passé aux commandes : celui du programme, moins `SECRET_ENV_VARS`.
+    Comparaison en majuscules : sous Windows, les noms de variables ignorent la casse."""
+    source = os.environ if environ is None else environ
+    return {key: value for key, value in source.items()
+            if key.upper() not in SECRET_ENV_VARS}
+
+
 def _run(args: list[str], timeout: float) -> subprocess.CompletedProcess[str]:
     args = [resolve_command(args[0]), *args[1:]]
     return subprocess.run(args, capture_output=True, text=True, timeout=timeout,
-                          encoding="utf-8", errors="replace", check=False)
+                          encoding="utf-8", errors="replace", check=False, env=command_env())
 
 
 class CommandProvider:
