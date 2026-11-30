@@ -90,3 +90,35 @@ def test_failed_migration_leaves_database_untouched(tmp_path, monkeypatch):
         assert "matches_fetched" in columns and "last_fetched_at" not in columns
         assert conn.exec_driver_sql("PRAGMA foreign_keys").scalar() == 1
     db.migrate(engine)  # et la migration repasse ensuite normalement
+
+
+SEARCH_INDEXES = {
+    "players": {"ix_players_tier", "ix_players_last_fetched_at"},
+    "matches": {"ix_matches_queue_id", "ix_matches_has_timeline_creation"},
+    "error_proposals": {"ix_error_proposals_puuid_status"},
+    "error_occurrences": {"ix_error_occurrences_puuid_match"},
+}
+
+
+def _index_names(engine, table):
+    with engine.connect() as conn:
+        return {index["name"] for index in sa.inspect(conn).get_indexes(table)}
+
+
+def test_search_indexes_go_down_and_up(engine):
+    """Révision 0006 dans les deux sens, sur SQLite et, en CI, sur MariaDB (fixture `engine`)."""
+    for table, names in SEARCH_INDEXES.items():
+        assert names <= _index_names(engine, table)
+    assert "ix_error_occurrences_puuid_code" not in _index_names(engine, "error_occurrences")
+
+    db.downgrade(engine, "0005")
+    for table, names in SEARCH_INDEXES.items():
+        assert not names & _index_names(engine, table)
+    assert "ix_error_occurrences_puuid_code" in _index_names(engine, "error_occurrences")
+
+    db.migrate(engine)
+    for table, names in SEARCH_INDEXES.items():
+        assert names <= _index_names(engine, table)
+    with engine.connect() as conn:
+        context = MigrationContext.configure(conn, opts={"render_as_batch": True})
+        assert compare_metadata(context, db.metadata) == []
