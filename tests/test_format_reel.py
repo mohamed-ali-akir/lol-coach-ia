@@ -146,6 +146,14 @@ def test_live_check_reports_every_step_and_unknown_event_types():
     assert "OK    Timeline analysée" in text and text.endswith("lancer la collecte.")
 
 
+def test_live_check_skips_a_match_riot_cannot_find():
+    match, timeline = realistic()
+    riot = live_riot(match, timeline, matches_by_player={"p1": ["SIM1_0", "SIM1_1"]})
+    check = verification.check_live(riot, "Moi#EUW")
+    assert check.ok
+    assert dict((s, d) for s, _, d in check.steps)["Partie analysée"] == "SIM1_1"
+
+
 def test_live_check_explains_each_failure():
     match, timeline = realistic()
 

@@ -140,8 +140,11 @@ class Git:
             return None
         if size > limit:
             raise RelayError(f"{name} trop volumineux ({size} octets)")
-        done = subprocess.run(["git", "cat-file", "blob", f"{sha}:{name}"], cwd=self.cwd,
-                              capture_output=True, timeout=GIT_TIMEOUT_S, check=False)
+        try:
+            done = subprocess.run(["git", "cat-file", "blob", f"{sha}:{name}"], cwd=self.cwd,
+                                  capture_output=True, timeout=GIT_TIMEOUT_S, check=False)
+        except (OSError, subprocess.TimeoutExpired) as exc:
+            raise RelayError(f"git cat-file {name} : {exc}") from exc
         return done.stdout if done.returncode == 0 else None
 
     def commit(self, files: dict[str, bytes], message: str, parent: str | None) -> str:
@@ -403,17 +406,29 @@ def recover(git: Git, state: State) -> None:
 
 @contextlib.contextmanager
 def single_instance(folder: Path) -> Iterator[None]:
-    lock = folder / "relais.lock"
+    """Un seul relais par dépôt. Le verrou est tenu par le système sur le fichier ouvert, pas
+    par la simple présence du fichier : fermer la fenêtre ou éteindre le PC tue Python sans
+    passer par `finally`, et le verrou se libère quand même."""
+    handle = open(folder / "relais.lock", "a+b")  # noqa: SIM115 (gardé ouvert exprès)
     try:
-        fd = os.open(lock, os.O_CREAT | os.O_EXCL | os.O_WRONLY)
-    except FileExistsError as exc:
-        raise RelayError(f"Un relais tourne déjà sur ce dépôt (sinon, supprime {lock}).") from exc
-    try:
-        os.write(fd, str(os.getpid()).encode())
-        os.close(fd)
+        try:
+            if sys.platform == "win32":
+                import msvcrt
+
+                handle.seek(0)
+                msvcrt.locking(handle.fileno(), msvcrt.LK_NBLCK, 1)
+            else:
+                import fcntl
+
+                fcntl.flock(handle.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except OSError as exc:
+            raise RelayError("Un relais tourne déjà sur ce dépôt.") from exc
+        handle.truncate(0)
+        handle.write(str(os.getpid()).encode())
+        handle.flush()
         yield
     finally:
-        lock.unlink(missing_ok=True)
+        handle.close()
 
 
 def _keep_awake(on: bool) -> None:

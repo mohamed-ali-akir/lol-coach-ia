@@ -87,8 +87,9 @@ def cards_from_answer(answer: dict[str, Any], source: str, default_role: str,
         role = role if role in ROLES else default_role
         theme = str(raw.get("theme") or "general").lower()
         theme = theme if theme in CARD_THEMES else "general"
-        champions = [" ".join(str(c).split())[:30] for c in raw.get("champions") or []
-                     if str(c).strip()][:5]
+        names = raw.get("champions")  # une IA peut répondre un nombre ou une seule chaîne
+        champions = [" ".join(str(c).split())[:30] for c in names
+                     if str(c).strip()][:5] if isinstance(names, list) else []
         prefix = {"JUNGLE": "jgl", "TOP": "top", "MIDDLE": "mid", "BOTTOM": "adc",
                   "UTILITY": "sup"}.get(role, "lol")
         base = f"{prefix}-{slugify(title)}"[:70].rstrip("-")

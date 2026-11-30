@@ -30,7 +30,13 @@ Les moments qui ont coûté le plus cher
   À retenir : Note ce qui a fait perdre le duel (niveau, objets, sorts d'invocateur en recharge)…
 ```
 
+## Stack
+
+Python 3.11 ou plus. SQLAlchemy et Alembic (SQLite par défaut, MySQL ou MariaDB possibles), scikit-learn et numpy pour les modèles, httpx pour l'API Riot, FastAPI pour l'API locale, un serveur MCP pour Claude ; IA facultatives : Gemini, Claude. Détail des choix dans [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
+
 ## Essayer sans clé Riot
+
+Il faut Python 3.11 ou plus (`git` aussi, pour le relais de fiches).
 
 ```bash
 python -m venv .venv
@@ -171,7 +177,7 @@ L'API Claude n'a pas été appelée avec une vraie clé. Ce qui est vérifié : 
 
 - La clé Riot et la clé du modèle de langage restent dans `.env`, jamais dans Git ni dans les journaux.
 - La base ne contient **aucun pseudo** : les joueurs sont désignés par l'identifiant opaque de Riot (puuid).
-- L'API n'écoute que sur ton PC, exige un jeton sur toutes ses routes et le vérifie **avant de lire le corps de la requête** (limité à 16 Ko), vérifie l'en-tête `Host`, n'autorise aucun site web à lire ses réponses, et plafonne les réécritures payantes par heure.
+- L'API n'écoute que sur ton PC, exige un jeton sur toutes ses routes sauf `/health` (et `/docs` avec `--docs`) et le vérifie **avant de lire le corps de la requête** (limité à 16 Ko), vérifie l'en-tête `Host`, n'autorise aucun site web à lire ses réponses, et plafonne les réécritures payantes par heure.
 - Les modèles sont des fichiers **JSON** : pas de fichier binaire exécutable à l'ouverture (pickle).
 - Tout ce qui vient de l'extérieur (réponses de Riot, du modèle de langage, requêtes HTTP) est validé avant usage.
 - Le client LoL et le replay ne sont contactés que sur `127.0.0.1`, avec le seul certificat racine de Riot (fourni) ; les IA en ligne de commande sont lancées sans interpréteur de commandes, la consigne en un seul argument (Claude Code n'y a que l'outil de lecture de fichiers, et les données de la consigne sont balisées comme données, pas comme consignes) ; leurs réponses n'entrent en base qu'une fois validées (codes du catalogue, minutes, confiance, textes bornés).
@@ -190,7 +196,7 @@ python benchmarks/mesures.py   # temps de chaque étape, pour vérifier qu'une m
 LOLCOACH_TEST_DATABASE_URL=mysql+pymysql://utilisateur:motdepasse@localhost/ pytest -q
 ```
 
-La CI lance tout cela sur Python 3.11 et 3.13, sur MariaDB, avec les versions figées de `requirements-lock.txt`, et vérifie que le paquet installé fait tourner la démo.
+La CI lance le style, les types et les tests sur Python 3.11 et 3.13, puis les tests sur MariaDB et avec les versions figées de `requirements-lock.txt`, et vérifie que le paquet installé fait tourner la démo. `benchmarks/mesures.py` se lance à la main.
 
 Le fonctionnement interne, les choix de conception et la marche à suivre pour faire évoluer le projet (nouvelle statistique, migration de la base, changement de l'API Riot) sont dans [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md). Les mesures de performance, les optimisations faites et celles volontairement écartées sont dans [docs/PERFORMANCES.md](docs/PERFORMANCES.md). La qualité mesurée sur de vraies parties, et les défauts qu'elles ont permis de corriger, sont dans [docs/QUALITE.md](docs/QUALITE.md).
 

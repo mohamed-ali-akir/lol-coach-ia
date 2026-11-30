@@ -1,6 +1,6 @@
 """Entraîne les modèles à partir des parties collectées, et affiche leur évaluation.
 
-Trois fichiers JSON sont produits dans le dossier des modèles :
+Quatre fichiers JSON sont produits dans le dossier des modèles :
     draft.json     prédiction de victoire par la draft
     victoire.json  probabilité de victoire en cours de partie
     reperes.json   repères par rang et par rôle, pour le diagnostic
