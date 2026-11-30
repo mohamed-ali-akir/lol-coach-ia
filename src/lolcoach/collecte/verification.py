@@ -76,7 +76,10 @@ def check_live(client: RiotClient, riot_id: str) -> LiveCheck:
         parsed = None
         match_id = ""
         for match_id in match_ids:
-            parsed = parse_match(client.match(match_id))
+            try:
+                parsed = parse_match(client.match(match_id))
+            except RiotNotFound:  # partie introuvable chez Riot : on essaie la suivante
+                continue
             if parsed is not None:
                 break
         if parsed is None:

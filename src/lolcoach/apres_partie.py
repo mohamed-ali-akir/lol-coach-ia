@@ -39,8 +39,10 @@ from lolcoach.client_lol.replay import (
 from lolcoach.coach.contexte import coaching_context, report_facts
 from lolcoach.coach.llm import unknown_facts
 from lolcoach.coach.service import Coach
+from lolcoach.config import ConfigError
 from lolcoach.ia.consignes import PROMPT_VERSION, VISION_SCHEMA, report_prompt, vision_prompt
 from lolcoach.ia.fournisseurs import AIError, TextProvider, VisionProvider
+from lolcoach.modele.logistic import ArtifactError
 from lolcoach.riot import RiotClient, RiotError, RiotNotFound
 from lolcoach.suivi import store as tracking
 from lolcoach.suivi.catalogue import BY_CODE
@@ -317,7 +319,8 @@ class Watcher:
             except LcuError as exc:
                 log.warning("client LoL : %s", exc)
                 phase = "Erreur"
-            except (RiotError, AIError, ReportError, ValueError, OSError) as exc:
+            except (RiotError, AIError, ReportError, ArtifactError, ConfigError, ValueError,
+                    OSError) as exc:
                 # Une partie qui ne s'analyse pas (rapport impossible, donnée refusée par le
                 # suivi…) ne doit pas arrêter la surveillance des parties suivantes.
                 log.error("analyse d'après-partie interrompue : %s", exc)
