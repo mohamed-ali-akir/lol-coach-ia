@@ -25,6 +25,7 @@ from pathlib import Path
 from dotenv import load_dotenv
 
 from lolcoach import apres_partie
+from lolcoach.analyse.report import ReportError
 from lolcoach.archive import RawArchive
 from lolcoach.client_lol.lcu import LcuClient, LcuError, install_dirs, read_lockfile
 from lolcoach.client_lol.replay import ReplayClient, ReplayError, enable_replay_api, find_game_cfg
@@ -33,6 +34,7 @@ from lolcoach.collecte import pipeline
 from lolcoach.config import Config, ConfigError, load_config, models_dir
 from lolcoach.db import init_db
 from lolcoach.ia.fournisseurs import AIError, vision_from_env, writer_from_env
+from lolcoach.modele.logistic import ArtifactError
 from lolcoach.riot import RiotClient, RiotError, validate_match_id
 
 log = logging.getLogger("lolcoach.auto")
@@ -52,7 +54,8 @@ def _analyse(config: Config, coach: Coach, match_id: str | None, replay: bool,
     with RiotClient(config.riot_api_key, config.platform, config.region) as client:
         if match_id is not None and not apres_partie.wait_for_match(client, match_id):
             raise RiotError(f"La partie {match_id} n'est pas encore disponible chez Riot.")
-        puuid, stats = pipeline.sync_player(client, coach.engine, archive, riot_id, 5)
+        puuid, stats = pipeline.sync_player(client, coach.engine, archive, riot_id, 5,
+                                            also=match_id)
     if match_id is None:
         latest = coach.matches(puuid, 1)
         if not latest:
@@ -192,7 +195,8 @@ def main(argv: list[str] | None = None) -> None:
         _run(args)
     except KeyboardInterrupt:
         sys.exit("\nArrêté.")
-    except (ConfigError, RiotError, LcuError, ReplayError, AIError, ValueError, OSError) as exc:
+    except (ConfigError, RiotError, LcuError, ReplayError, AIError, ReportError, ArtifactError,
+            ValueError, OSError) as exc:
         sys.exit(f"Erreur : {exc}")
 
 
