@@ -1,4 +1,6 @@
 import json
+import os
+import subprocess
 
 import pytest
 
@@ -267,13 +269,42 @@ def test_capture_moments_flow(tmp_path, monkeypatch):
         def game_process_id(self):
             return 99
 
+    names = {99: "League of Legends.exe"}
+    monkeypatch.setattr(apres_partie, "process_name", lambda pid: names.get(pid))
     lcu = Lcu()
     captures = apres_partie.capture_moments(lcu, 7, [Moment(65_000, "mort")], "Ahri", tmp_path,
                                             replay_factory=Replay)
     assert lcu.watched == 7 and killed == [99]
     assert captures[0].folder.name == "01m05s"
+    # Un PID qui n'est pas celui du jeu (ou introuvable) n'est jamais fermé.
+    for other in ("explorer.exe", None):
+        names[99] = other
+        apres_partie.capture_moments(Lcu(), 7, [Moment(65_000, "mort")], "Ahri", tmp_path,
+                                     replay_factory=Replay)
+    assert killed == [99]
     busy = Lcu()
     busy.phase = "Lobby"
     with pytest.raises(apres_partie.LcuError, match="occupé"):
         apres_partie.capture_moments(busy, 7, [], "Ahri", tmp_path, replay_factory=Replay)
     assert not hasattr(busy, "watched")
+
+
+def test_process_name_reads_tasklist_and_ps():
+    def runner(stdout, code=0):
+        return lambda args, **_kw: subprocess.CompletedProcess(args, code, stdout, "")
+
+    tasklist = '"League of Legends.exe","4242","Console","1","1 234 567 Ko"\r\n'
+    assert apres_partie.process_name(4242, "nt", runner(tasklist)) == "League of Legends.exe"
+    assert apres_partie.process_name(42, "nt", runner(tasklist)) is None  # autre PID
+    info = "Information : aucune tâche en service ne correspond aux critères spécifiés."
+    assert apres_partie.process_name(4242, "nt", runner(info)) is None
+    ps = "/Applications/League of Legends.app/Contents/MacOS/LeagueofLegends\n"
+    assert apres_partie.process_name(4242, "posix", runner(ps)) == "LeagueofLegends"
+    assert apres_partie.process_name(4242, "posix", runner("", 1)) is None
+
+
+def test_process_name_of_a_real_process():
+    """Vrai appel à tasklist (Windows) ou ps : le processus du test lui-même."""
+    name = apres_partie.process_name(os.getpid())
+    assert name is not None and name.lower().startswith("python")
+    assert name.lower() not in apres_partie.GAME_PROCESS_NAMES
