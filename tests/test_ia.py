@@ -28,6 +28,11 @@ def test_extract_json_failure_and_text_envelopes():
     assert f.extract_text("texte brut") == "texte brut"
     with pytest.raises(f.AIError):
         f.extract_text(json.dumps({"is_error": True, "result": "quota"}))
+    # Un refus ou de la prose dans l'enveloppe n'est pas « aucune erreur vue ».
+    for envelope in ({"type": "result", "result": "Je ne peux pas analyser ces images."},
+                     {"is_error": True, "result": "quota"}, {"response": "Désolé."}):
+        with pytest.raises(f.AIError):
+            f.extract_json(json.dumps(envelope))
 
 
 class FakeRunner:
