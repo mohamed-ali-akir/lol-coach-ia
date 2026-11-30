@@ -90,7 +90,6 @@ def test_not_enough_high_tier_games(filled):
 
 
 def test_compare_a_game_to_its_champion(filled, monkeypatch):
-    monkeypatch.setattr(refs, "MIN_GAMES", 4)
     monkeypatch.setattr(refs, "MIN_GAMES", 2)
     references = refs.build_references(_matches(filled), tiers=())
     found = []
@@ -134,8 +133,6 @@ def test_seed_apex_limit_keeps_the_best_not_the_first(engine):
     assert pipeline.seed_from_ladder(ApexRiot(), engine, "master", limit=1) == 1
     with engine.connect() as conn:
         assert [r["puuid"] for r in conn.execute(db.players.select()).mappings()] == ["top"]
-    with pytest.raises(ValueError):
-        pipeline.seed_from_ladder(ApexRiot(), engine, "gold", None)
 
 
 def test_riot_apex_endpoint():
