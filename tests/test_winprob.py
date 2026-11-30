@@ -97,6 +97,21 @@ def test_json_round_trip_gives_identical_predictions(demo, tmp_path):
         WinProbModel.load(path)
 
 
+@pytest.mark.parametrize("damage", [
+    lambda d: d["metrics"].__setitem__("brier", float("nan")),
+    lambda d: d["centers_min"].__setitem__(0, float("-inf")),
+    lambda d: d.__setitem__("by_bucket", {"0-10": float("inf")}),
+])
+def test_non_finite_values_are_refused(demo, tmp_path, damage):
+    path = tmp_path / "victoire.json"
+    demo.winprob.save(path)
+    data = json.loads(path.read_text(encoding="utf-8"))
+    damage(data)
+    path.write_text(json.dumps(data), encoding="utf-8")  # json.dumps écrit NaN et Infinity
+    with pytest.raises(ArtifactError, match="illisible"):
+        WinProbModel.load(path)
+
+
 def test_training_needs_enough_matches(demo):
     with demo.engine.connect() as conn:
         ids = all_match_ids(conn)[:20]
