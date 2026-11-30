@@ -314,3 +314,15 @@ def test_process_name_of_a_real_process():
         child.wait()
     assert name is not None and name.lower().startswith("python")
     assert name.lower() not in apres_partie.GAME_PROCESS_NAMES
+
+
+def test_cards_with_badly_typed_champions(tmp_path):
+    # Une réponse d'IA mal typée ne doit ni planter l'import ni découper un nom en lettres.
+    body = "Une fiche assez longue pour passer le seuil de quarante caractères."
+    answer = {"fiches": [
+        {"titre": "Nombre", "role": "JUNGLE", "contenu": body, "champions": 3},
+        {"titre": "Chaîne", "role": "JUNGLE", "contenu": body, "champions": "Lee Sin"},
+        {"titre": "Liste", "role": "JUNGLE", "contenu": body, "champions": ["Lee Sin", " "]},
+    ]}
+    cards = fiches_cli.cards_from_answer(answer, "youtube:abc", "JUNGLE", set())
+    assert [c.champions for c in cards] == [[], [], ["Lee Sin"]]

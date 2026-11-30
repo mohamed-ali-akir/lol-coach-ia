@@ -239,7 +239,7 @@ def _skills(raw: Any) -> list[str] | None:
         raw = raw[0] if raw else None
     if not isinstance(raw, dict) or not isinstance(raw.get("ids"), list):
         return None
-    keys = [str(k) for k in raw["ids"] if isinstance(k, str) and k in "QWER" and k]
+    keys = [str(k) for k in raw["ids"] if isinstance(k, str) and k in ("Q", "W", "E", "R")]
     return keys or None
 
 

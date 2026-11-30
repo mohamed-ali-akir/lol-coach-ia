@@ -139,3 +139,11 @@ def test_weak_jungle_stat_brings_jungle_cards():
     report = SimpleNamespace(role="JUNGLE", champion="LeeSin",
                              weaknesses=[SimpleNamespace(metric="epic_control")])
     assert pick_cards(cards, report, error_themes=set(), limit=1)[0].id == "z-objectifs"
+
+
+def test_sync_refuses_a_puuid_other_than_the_default(tools, monkeypatch):
+    # Riot ne retrouve un joueur que par son Riot ID : un autre puuid ferait synchroniser le
+    # joueur par défaut sans le dire. Refusé avant tout appel réseau.
+    monkeypatch.setenv("LOLCOACH_RIOT_ID", "Defaut#EUW")
+    with pytest.raises(ValueError, match="Riot ID"):
+        tools.synchroniser("autre-puuid")

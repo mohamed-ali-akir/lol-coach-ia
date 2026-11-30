@@ -112,6 +112,10 @@ class CoachTools:
         from lolcoach.collecte import pipeline
         from lolcoach.riot import RiotClient
 
+        if joueur and "#" not in joueur and joueur.strip() != self._puuid:
+            # Riot ne retrouve un joueur que par son Riot ID : un autre puuid que celui par
+            # défaut ferait synchroniser le joueur par défaut sans le dire.
+            raise ValueError("Pour synchroniser un autre joueur, donne son Riot ID (Pseudo#TAG).")
         config = load_config(require_key=True)
         riot_id = joueur if joueur and "#" in joueur else self._riot_id
         if not riot_id:
