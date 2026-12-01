@@ -26,6 +26,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
+from lolcoach.analyse.deaths import clock as game_clock
 from lolcoach.analyse.report import MatchReport, ReportError
 from lolcoach.client_lol.lcu import END_PHASES, LcuClient, LcuError, read_lockfile
 from lolcoach.client_lol.replay import (
@@ -198,10 +199,10 @@ def look_at_captures(vision: VisionProvider, captures: list[Capture], champion: 
         except AIError as exc:  # un moment raté ne fait pas perdre les autres
             payload.setdefault("echecs", []).append(f"{capture.moment.reason[:60]} : {exc}")
             continue
-        clock = f"{capture.moment.ts_ms // 60_000}:{capture.moment.ts_ms // 1000 % 60:02d}"
+        minute = game_clock(capture.moment.ts_ms)
         for moment in answer.get("moments") or []:
             if isinstance(moment, dict):
-                moment.setdefault("minute", clock)
+                moment.setdefault("minute", minute)
                 payload["moments"].append(moment)
         payload["propositions"] += [p for p in answer.get("propositions") or []
                                     if isinstance(p, dict)]

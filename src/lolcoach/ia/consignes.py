@@ -9,6 +9,7 @@ from __future__ import annotations
 import json
 from typing import Any
 
+from lolcoach.analyse.deaths import clock
 from lolcoach.client_lol.replay import Moment
 from lolcoach.suivi.catalogue import AI, CATALOGUE
 
@@ -91,7 +92,7 @@ def vision_prompt(moment: Moment, champion: str, role: str, facts: dict[str, Any
     """Consigne pour regarder les images d'un moment de la partie."""
     return f"""Tu es un coach League of Legends qui analyse le replay d'un joueur.
 Le joueur joue {champion} ({role}). Les images sont des captures du replay prises une fois
-par seconde, de 20 secondes avant à 8 secondes après {_clock(moment.ts_ms)}, caméra sur son
+par seconde, de 20 secondes avant à 8 secondes après {clock(moment.ts_ms)}, caméra sur son
 champion, avec le brouillard de guerre de son équipe : tu vois ce qu'il pouvait voir.
 Entre les balises « donnees » : pourquoi ce moment a été retenu (« raison ») et les faits
 établis par les données de la partie (fiables, ne les contredis pas).
@@ -172,8 +173,3 @@ Règles :
 - au plus 8 fiches, sans doublon.
 Réponds uniquement par un objet JSON de cette forme :
 {json.dumps(CARDS_SCHEMA, ensure_ascii=False)}"""
-
-
-def _clock(ts_ms: int) -> str:
-    seconds = max(0, ts_ms) // 1000
-    return f"{seconds // 60}:{seconds % 60:02d}"
