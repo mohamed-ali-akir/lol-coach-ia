@@ -129,15 +129,6 @@ def test_jungle_metrics_only_for_junglers(engine):
     assert summary.path and summary.path[1].zone == jungle.OWN_JUNGLE
 
 
-def test_path_matrix():
-    match = blank_match(minutes=5)
-    match.x[:, 2] = np.arange(6) * 1000
-    matrix = jungle.path_matrix(match, 2, 8)
-    assert matrix.shape == (8, 2)
-    assert matrix[0, 0] == 1000
-    assert np.isnan(matrix[6, 0])  # la partie s'arrête à 5 min
-
-
 def test_jungle_section_in_report(engine, monkeypatch):
     from lolcoach.analyse import references as refs
     from lolcoach.analyse.data import all_match_ids, iter_matches

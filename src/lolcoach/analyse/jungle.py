@@ -19,8 +19,6 @@ from __future__ import annotations
 import math
 from dataclasses import dataclass
 
-import numpy as np
-
 from lolcoach import db
 from lolcoach.analyse.data import Event, MatchData
 
@@ -269,14 +267,3 @@ def summarize(match: MatchData, pid: int) -> JungleSummary:
         objectives=objective_checks(match, pid),
         path=pathing(match, pid),
     )
-
-
-def path_matrix(match: MatchData, pid: int, minutes: int) -> np.ndarray:
-    """Position (x, y) du joueur à chaque minute pleine de 1 à `minutes` (NaN au-delà de la
-    fin de la partie). Sert aux repères de pathing par champion."""
-    result = np.full((minutes, 2), np.nan)
-    for minute in range(1, minutes + 1):
-        position = match.position_at(pid, minute * MINUTE_MS)
-        if position is not None:
-            result[minute - 1] = position
-    return result

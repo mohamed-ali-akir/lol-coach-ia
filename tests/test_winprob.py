@@ -5,7 +5,7 @@ import pytest
 from conftest import kill, make_data
 
 from lolcoach import db
-from lolcoach.analyse.data import Event, all_match_ids, iter_matches, load_matches
+from lolcoach.analyse.data import Event, all_match_ids, iter_matches
 from lolcoach.modele.logistic import ArtifactError
 from lolcoach.modele.winprob import FEATURES, WinProbModel, match_states, train_winprob
 
@@ -68,7 +68,7 @@ def test_predictions_follow_common_sense(demo):
 
 def test_curve_has_no_jump_between_time_buckets(demo):
     with demo.engine.connect() as conn:
-        match = load_matches(demo.engine, all_match_ids(conn)[-1:])[0]
+        match = next(iter_matches(demo.engine, all_match_ids(conn)[-1:]))
     curve = demo.winprob.curve(match)
     assert len(curve) == len(match.frame_ts)
     assert np.all((curve > 0) & (curve < 1))
