@@ -402,8 +402,15 @@ def backfill_timelines(
     stats = CollectStats()
     with engine.connect() as conn:
         todo = db.matches_without_timeline(conn, limit)
+    # Une partie par appel : le compteur d'erreurs à la suite de `_collect_ids` repartait de
+    # zéro à chaque fois, et une panne de Riot faisait tenter les `limit` parties une à une.
+    failed = 0
     for match_id, tier in todo:
+        errors_before = stats.errors
         _collect_ids(client, engine, archive, [match_id], tier, stats, replace=True)
+        failed = failed + 1 if stats.errors > errors_before else 0
+        if failed >= MAX_CONSECUTIVE_ERRORS:
+            raise RiotError("Trop d'erreurs à la suite : complément interrompu.")
     return stats
 
 

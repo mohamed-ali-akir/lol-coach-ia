@@ -109,10 +109,14 @@ def test_one_failed_vision_moment_keeps_the_others(tmp_path):
     assert apres_partie.video_findings(payload)[0]["solution"] == "reculer après sa vague"
 
 
-def test_after_game_without_ai_keeps_factual_report(coach, tmp_path):
+def test_after_game_without_ai_keeps_factual_report(coach, tmp_path, monkeypatch):
     match_id = coach.matches(DEMO_PUUID, 1)[0]["match_id"]
     options = apres_partie.Options(replay=True, reports_dir=tmp_path / "r")
+    calls = []
+    report = coach.report
+    monkeypatch.setattr(coach, "report", lambda *a, **k: calls.append(a) or report(*a, **k))
     result = apres_partie.after_game(coach, DEMO_PUUID, match_id, options)
+    assert len(calls) == 1  # le rapport n'est établi qu'une fois
     assert result.author == "regles"
     assert any("replay non analysé" in w for w in result.warnings)  # pas de client LoL
     assert result.report_path.read_text(encoding="utf-8").startswith(f"# Partie {match_id}")
