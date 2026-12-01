@@ -23,6 +23,7 @@ from typing import TYPE_CHECKING
 from dotenv import load_dotenv
 from sqlalchemy import Engine
 
+from lolcoach import safe_console_output
 from lolcoach.archive import RawArchive
 from lolcoach.coach.llm import LLMError, provider_from_env
 from lolcoach.coach.service import Coach
@@ -104,6 +105,7 @@ def build_sync(config: Config, engine: Engine) -> SyncFunction | None:
 
 
 def main(argv: list[str] | None = None) -> None:
+    safe_console_output()
     import argparse
 
     try:

@@ -2,6 +2,7 @@
 
 import json
 import re
+from datetime import UTC, datetime, timedelta, timezone
 from types import SimpleNamespace
 
 import httpx
@@ -9,7 +10,7 @@ import numpy as np
 import pytest
 from conftest import kill, make_data
 
-from lolcoach.analyse.report import ReportError, build_report, report_for
+from lolcoach.analyse.report import ReportError, build_report, game_date, report_for
 from lolcoach.coach import llm
 from lolcoach.coach.redaction import percent, points, render_diagnostic, render_report
 from lolcoach.coach.service import Coach
@@ -456,3 +457,12 @@ def test_provider_from_env(monkeypatch):
     monkeypatch.setenv("LOLCOACH_LLM", "chatgpt")
     with pytest.raises(llm.LLMError, match="inconnu"):
         llm.provider_from_env()
+
+
+def test_game_date_uses_the_local_time_zone():
+    # 23 h 30 UTC le 1er novembre : déjà le 2 novembre à Paris (UTC+1).
+    ms = int(datetime(2026, 11, 1, 23, 30, tzinfo=UTC).timestamp() * 1000)
+    assert game_date(ms, timezone(timedelta(hours=1))) == "02/11/2026"
+    assert game_date(ms, UTC) == "01/11/2026"
+    # Sans fuseau donné : celui du PC.
+    assert game_date(ms) == datetime.fromtimestamp(ms / 1000).strftime("%d/%m/%Y")

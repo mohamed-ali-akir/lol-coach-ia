@@ -2,7 +2,10 @@
 puis corrigé. Ces tests empêchent leur retour."""
 
 import gzip
+import importlib
+import io
 import random
+import sys
 import threading
 import zlib
 from concurrent.futures import ThreadPoolExecutor
@@ -14,7 +17,7 @@ from sqlalchemy import func, select
 from sqlalchemy.exc import OperationalError
 from test_pipeline import FakeRiot
 
-from lolcoach import db
+from lolcoach import db, safe_console_output
 from lolcoach.analyse import benchmarks as bm
 from lolcoach.analyse.data import all_match_ids
 from lolcoach.analyse.diagnostic import build_diagnostic, diagnose
@@ -24,7 +27,7 @@ from lolcoach.coach import goals, llm
 from lolcoach.collecte import pipeline
 from lolcoach.collecte.parse import parse_match
 from lolcoach.collecte.timeline import parse_timeline
-from lolcoach.demo import DEMO_PUUID
+from lolcoach.demo import DEMO_PUUID, explore_commands
 from lolcoach.riot import RateLimiter, RiotClient, RiotError, RiotRefused
 
 PUUID = "p" * 40
@@ -410,3 +413,37 @@ def test_any_provider_failure_falls_back_to_the_factual_text():
     ollama = llm.OllamaProvider(http=httpx.Client(transport=httpx.MockTransport(undecodable)))
     with pytest.raises(llm.LLMError, match="illisible"):
         ollama.complete("s", "u")
+
+
+def test_redirected_windows_output_does_not_crash_on_symbols(monkeypatch):
+    # Sortie redirigée sous Windows : cp1252, qui ne connaît ni « ✓ » ni « → ».
+    raw = io.BytesIO()
+    out = io.TextIOWrapper(raw, encoding="cp1252", newline="\n")
+    monkeypatch.setattr(sys, "stdout", out)
+    safe_console_output()
+    print("✓ partie analysée → rapport écrit")
+    out.flush()
+    assert raw.getvalue().decode("cp1252") == "? partie analysée ? rapport écrit\n"
+
+
+@pytest.mark.parametrize("module", [
+    "lolcoach.api.server", "lolcoach.auto_cli", "lolcoach.coach.cli", "lolcoach.collecte.cli",
+    "lolcoach.demo", "lolcoach.fiches_cli", "lolcoach.modele.cli", "lolcoach.relais"])
+def test_every_command_protects_its_output(module, monkeypatch):
+    cli = importlib.import_module(module)
+    called = []
+    monkeypatch.setattr(cli, "safe_console_output", lambda: called.append(True))
+    with pytest.raises(SystemExit):
+        cli.main(["--option-qui-n-existe-pas"])
+    assert called
+
+
+def test_demo_commands_fit_the_shell(tmp_path):
+    database, models = tmp_path / "lolcoach.db", tmp_path / "modeles"
+    posix = explore_commands(database, models, os_name="posix")
+    assert all(line.startswith(f"DATABASE_URL=sqlite:///{database} ") for line in posix)
+    # PowerShell ne connaît pas `VAR=valeur commande` : variables posées à part.
+    windows = explore_commands(database, models, os_name="nt")
+    assert windows[0] == (f'$env:DATABASE_URL = "sqlite:///{database}"; '
+                          f'$env:LOLCOACH_MODELS_DIR = "{models}"')
+    assert all(line.startswith("lolcoach-coach ") for line in windows[1:])

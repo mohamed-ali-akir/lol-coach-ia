@@ -82,6 +82,16 @@ def test_command_failure():
         f.CommandProvider("commande-qui-n-existe-pas-xyz {prompt}")
 
 
+def test_windows_paths_survive_the_command_template():
+    # Sous Windows, « \ » n'est pas un échappement : le chemin d'un .exe reste entier.
+    template = r'C:\Outils\claude.exe -p {prompt} --x "C:\Program Files\agy\agy.exe" {images}'
+    assert f.split_command(template, os_name="nt") == [
+        r"C:\Outils\claude.exe", "-p", "{prompt}", "--x", r"C:\Program Files\agy\agy.exe",
+        "{images}"]
+    assert f.split_command("agy -p '{prompt}' --a \"b c\"", os_name="posix") == [
+        "agy", "-p", "{prompt}", "--a", "b c"]
+
+
 NPM_SHIM = ('@ECHO off\r\nGOTO start\r\n:find_dp0\r\nSET dp0=%~dp0\r\nEXIT /b\r\n:start\r\n'
             'SETLOCAL\r\nCALL :find_dp0\r\n'
             '"%dp0%\\node_modules\\@anthropic-ai\\claude-code\\bin\\claude.exe"   %*\r\n')
