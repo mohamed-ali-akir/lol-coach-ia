@@ -60,6 +60,8 @@ class FakeAsker:
 def test_round_trip_cloud_pc_cloud(repos):
     cloud, pc, tmp = repos
     head_before = git(tmp / "pc", "rev-parse", "HEAD")
+    # Nom de la branche lu, pas supposé : il dépend de init.defaultBranch de la machine.
+    branches_before = git(tmp / "pc", "branch", "--list")
     branch, request_id = relais.request_cards(cloud, URL, "jungle")
     assert branch == f"relais-fiches-{VIDEO}-jungle"
     assert relais.read_answers(cloud, folder=tmp / "fiches")[0].status == "en_attente"
@@ -74,8 +76,7 @@ def test_round_trip_cloud_pc_cloud(repos):
     # Ni la branche courante ni les fichiers du PC n'ont bougé.
     assert git(tmp / "pc", "rev-parse", "HEAD") == head_before
     assert git(tmp / "pc", "status", "--porcelain") == ""
-    assert git(tmp / "pc", "branch", "--list").split() == ["*", "master"] or \
-        git(tmp / "pc", "branch", "--list").split() == ["*", "main"]
+    assert git(tmp / "pc", "branch", "--list") == branches_before
 
     outcomes = relais.read_answers(cloud, folder=tmp / "fiches")
     assert [(o.status, o.cards) for o in outcomes] == [("lue", 1)]

@@ -44,8 +44,10 @@ class FakeRunner:
     def __call__(self, args, timeout):
         self.calls.append(args)
         for arg in args:  # lit les fichiers temporaires tant qu'ils existent
-            # Chemins absolus Linux (/tmp/…) ou Windows (C:\…\Temp\…) : le test tourne partout.
-            for path in re.findall(r"((?:[A-Za-z]:)?[\\/]\S+?\.(?:txt|json))\b", arg):
+            # Chemins absolus Linux (/tmp/…) ou Windows (C:\…\Temp\…) : le test tourne partout,
+            # même si le dossier temporaire contient une espace (C:\Users\Prénom Nom\…).
+            pattern = r"((?:[A-Za-z]:)?[\\/][^\n]*?[\\/](?:consigne\.txt|schema\.json))"
+            for path in re.findall(pattern, arg):
                 with open(path, encoding="utf-8") as handle:
                     self.files[re.split(r"[\\/]", path)[-1]] = handle.read()
         return subprocess.CompletedProcess(args, self.code, self.stdout, "boom\nerreur finale")
@@ -129,8 +131,10 @@ def test_providers_from_env(monkeypatch):
     monkeypatch.delenv("LOLCOACH_VISION_CMD", raising=False)
     with pytest.raises(f.AIError, match="LOLCOACH_VISION_CMD"):
         f.vision_from_env()
-    monkeypatch.setenv("LOLCOACH_VISION_CMD", "python -c pass {prompt}")
-    assert f.vision_from_env().name == "commande"
+    # L'interpréteur qui fait tourner les tests, pas « python » : il peut manquer au PATH.
+    monkeypatch.setenv("LOLCOACH_VISION_CMD", f'"{sys.executable}" -c pass {{prompt}}')
+    provider = f.vision_from_env()
+    assert provider.name == "commande" and provider.tokens[0] == sys.executable
     monkeypatch.setenv("LOLCOACH_REDACTEUR", "nimporte")
     with pytest.raises(f.AIError):
         f.writer_from_env()
