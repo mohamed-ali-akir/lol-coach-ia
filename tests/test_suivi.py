@@ -159,6 +159,10 @@ def test_ai_analysis_is_validated(engine):
         store.record_ai_analysis(engine, "p2", "EUW1_1", "Pas une source !", payload)
     with pytest.raises(store.TrackingError):
         store.record_ai_analysis(engine, "p2", "EUW1_1", "gemini", {"moments": "x"})
+    # « erreurs » d'un moment mal typé par l'IA : le moment est gardé, la liste ignorée.
+    odd = store.record_ai_analysis(engine, "p2", "EUW1_1", "gemini", {"moments": [
+        {"minute": "3:00", "erreurs": 5}, {"minute": "4:00", "erreurs": "MORT_ISOLEE"}]})
+    assert (odd.errors, odd.situations, len(odd.ignored)) == (0, 2, 2)
 
 
 def test_ai_proposals_can_be_accepted_or_refused(engine, monkeypatch, capsys, tmp_path):
