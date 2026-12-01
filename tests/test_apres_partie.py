@@ -1,4 +1,6 @@
 import json
+import os
+import shutil
 import subprocess
 import sys
 
@@ -312,6 +314,8 @@ def test_process_name_reads_tasklist_and_ps():
     assert apres_partie.process_name(4242, "posix", runner("", 1)) is None
 
 
+@pytest.mark.skipif(os.name != "nt" and shutil.which("ps") is None,
+                    reason="ps absent (conteneur minimal sans procps)")
 def test_process_name_of_a_real_process():
     """Vrai appel à tasklist (Windows) ou ps, sur un interpréteur Python lancé pour l'occasion
     (le processus du test lui-même s'appelle « pytest » sous Linux)."""

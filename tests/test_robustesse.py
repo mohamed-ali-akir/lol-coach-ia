@@ -13,7 +13,7 @@ from concurrent.futures import ThreadPoolExecutor
 import httpx
 import pytest
 from conftest import make_match, simulated
-from sqlalchemy import func, select
+from sqlalchemy import func, make_url, select
 from sqlalchemy.exc import OperationalError
 from test_pipeline import FakeRiot
 
@@ -196,8 +196,22 @@ def test_save_gives_up_on_lasting_conflicts_and_other_errors(engine, monkeypatch
     assert count(engine, db.matches) == 0
 
 
+def test_mysql_engines_ask_for_read_committed(monkeypatch):
+    # Vérifié sans serveur MySQL : le réglage demandé à SQLAlchemy, selon le type de base.
+    asked = {}
+    real_create = db.create_engine
+
+    def spy(url, **options):
+        asked[make_url(url).get_backend_name()] = options.get("isolation_level")
+        return real_create(url, **options)
+
+    monkeypatch.setattr(db, "create_engine", spy)
+    db.make_engine("mysql+pymysql://u:p@127.0.0.1:1/x")  # aucune connexion à la création
+    db.make_engine("sqlite://")
+    assert asked == {"mysql": "READ COMMITTED", "sqlite": None}
+
+
 def test_mysql_engines_read_committed_data(engine):
-    assert db.make_engine("sqlite://").dialect.name == "sqlite"  # SQLite : rien à régler
     if engine.dialect.name != "mysql":
         pytest.skip("réglage propre à MySQL / MariaDB")
     with engine.connect() as conn:
