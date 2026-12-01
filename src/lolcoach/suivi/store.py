@@ -27,7 +27,9 @@ MAX_TEXT = 4_000  # caractères gardés d'une preuve ou d'une note
 MAX_REPORT = 60_000
 MAX_AI_ERRORS = 30  # erreurs acceptées par analyse d'IA (au-delà : réponse suspecte)
 _CLOCK_RE = re.compile(r"^\s*(\d{1,3}):([0-5]\d)\s*$")
-_SOURCE_RE = re.compile(r"^[a-z0-9][a-z0-9._:/-]{0,39}$")
+_SOURCE_RE = re.compile(r"^[a-z0-9][a-z0-9._:/-]*$")
+MAX_SOURCE = 40  # taille de la colonne `source` des erreurs et propositions
+MAX_AUTHOR = 60  # taille de la colonne `author` des rapports
 
 
 class TrackingError(ValueError):
@@ -63,8 +65,10 @@ def parse_clock(value: str | int | float | None) -> int | None:
     return int(seconds * 1000)
 
 
-def _source(value: str) -> str:
-    value = value.strip().lower()
+def _source(value: str, max_len: int = MAX_SOURCE) -> str:
+    # Un nom trop long est coupé, pas refusé : le nom d'un fournisseur vient de son modèle
+    # (« ollama:hf.co/… ») et un refus faisait perdre le rapport que l'IA venait de rédiger.
+    value = value.strip().lower()[:max_len]
     if not _SOURCE_RE.match(value):
         raise TrackingError(f"source invalide : {value!r}")
     return value
@@ -326,7 +330,7 @@ def save_report(engine: Engine, puuid: str, match_id: str, author: str, text: st
     with engine.begin() as conn:
         _ensure_match(conn, match_id, puuid)
         return _inserted_id(conn.execute(db.coach_reports.insert().values(
-            match_id=match_id, puuid=puuid, author=_source(author),
+            match_id=match_id, puuid=puuid, author=_source(author, MAX_AUTHOR),
             prompt_version=(prompt_version or "")[:20] or None, text=text[:MAX_REPORT],
             created_at=_now())))
 
