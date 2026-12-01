@@ -26,6 +26,7 @@ from typing import Any
 
 from dotenv import load_dotenv
 
+from lolcoach import safe_console_output
 from lolcoach.connaissances import (
     ROLES,
     STATUSES,
@@ -204,6 +205,7 @@ def _run(args: argparse.Namespace) -> None:
 
 
 def main(argv: list[str] | None = None) -> None:
+    safe_console_output()
     args = build_parser().parse_args(argv)
     try:
         _run(args)

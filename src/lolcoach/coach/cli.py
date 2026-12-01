@@ -26,15 +26,14 @@ from __future__ import annotations
 
 import argparse
 import sys
-from datetime import UTC, datetime
 
 from dotenv import load_dotenv
 
-from lolcoach import opgg
+from lolcoach import opgg, safe_console_output
 from lolcoach.analyse.deaths import clock
 from lolcoach.analyse.diagnostic import DiagnosticError
 from lolcoach.analyse.metrics import METRICS, ROLE_LABELS, ROLES
-from lolcoach.analyse.report import ReportError
+from lolcoach.analyse.report import ReportError, game_date
 from lolcoach.coach.goals import GoalError, render_goals
 from lolcoach.coach.llm import LLMError, provider_from_env
 from lolcoach.coach.service import Coach, TextResult
@@ -209,7 +208,7 @@ def _run(args: argparse.Namespace) -> None:
         _show(coach.report(args.puuid, args.partie, args.ia))
     elif args.commande == "parties":
         for match in coach.matches(args.puuid, args.max):
-            date = datetime.fromtimestamp(match["game_creation"] / 1000, UTC).strftime("%d/%m/%Y")
+            date = game_date(match["game_creation"])
             result = "Victoire" if match["win"] else "Défaite "
             print(f"{match['match_id']:<18} {date}  {result}  {match['duration']:>5}  "
                   f"{match['kills']}/{match['deaths']}/{match['assists']:<3} "
@@ -237,6 +236,7 @@ def _run(args: argparse.Namespace) -> None:
 
 
 def main(argv: list[str] | None = None) -> None:
+    safe_console_output()
     args = build_parser().parse_args(argv)
     try:
         _run(args)

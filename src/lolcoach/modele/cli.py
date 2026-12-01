@@ -23,6 +23,7 @@ from typing import Protocol, TypeVar
 
 from sqlalchemy import Engine
 
+from lolcoach import safe_console_output
 from lolcoach.analyse import stability
 from lolcoach.analyse.benchmarks import (
     ALL_TIERS,
@@ -211,6 +212,7 @@ def print_references(references: ChampionReferences) -> None:
 
 
 def main(argv: list[str] | None = None) -> None:
+    safe_console_output()
     parser = argparse.ArgumentParser(prog="lolcoach-entrainer", description=__doc__,
                                      formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--patch", help="ne garder qu'un patch (2 premiers nombres de gameVersion)")

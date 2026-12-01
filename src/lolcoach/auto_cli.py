@@ -24,7 +24,7 @@ from pathlib import Path
 
 from dotenv import load_dotenv
 
-from lolcoach import apres_partie
+from lolcoach import apres_partie, safe_console_output
 from lolcoach.analyse.report import ReportError
 from lolcoach.archive import RawArchive
 from lolcoach.client_lol.lcu import LcuClient, LcuError, install_dirs, read_lockfile
@@ -189,6 +189,7 @@ def _run(args: argparse.Namespace) -> None:
 
 
 def main(argv: list[str] | None = None) -> None:
+    safe_console_output()
     logging.basicConfig(level=logging.WARNING, format="%(levelname)s %(message)s")
     args = build_parser().parse_args(argv)
     try:

@@ -210,6 +210,19 @@ def command_env(environ: Mapping[str, str] | None = None) -> dict[str, str]:
             if key.upper() not in SECRET_ENV_VARS}
 
 
+def split_command(template: str, os_name: str = os.name) -> list[str]:
+    """Jetons d'un gabarit de commande.
+
+    Sous Windows, le découpage POSIX lit « \\ » comme un caractère d'échappement :
+    `C:\\Outils\\claude.exe` devenait `C:Outilsclaude.exe`. On y découpe donc sans échappement,
+    puis on retire les guillemets qui entourent un jeton (`"C:\\Program Files\\x.exe"`)."""
+    if os_name != "nt":
+        return shlex.split(template)
+    tokens = shlex.split(template, posix=False)
+    return [token[1:-1] if len(token) >= 2 and token[0] == token[-1] and token[0] in "\"'"
+            else token for token in tokens]
+
+
 def _run(args: list[str], timeout: float) -> subprocess.CompletedProcess[str]:
     args = [resolve_command(args[0]), *args[1:]]
     return subprocess.run(args, capture_output=True, text=True, timeout=timeout,
@@ -223,7 +236,7 @@ class CommandProvider:
 
     def __init__(self, template: str, name: str = "commande", timeout: float = COMMAND_TIMEOUT_S,
                  runner: Runner | None = None) -> None:
-        self.tokens = shlex.split(template)
+        self.tokens = split_command(template)
         if not self.tokens:
             raise AIError("commande vide")
         if shutil.which(self.tokens[0]) is None and runner is None:
