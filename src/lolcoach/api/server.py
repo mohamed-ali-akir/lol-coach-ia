@@ -24,6 +24,7 @@ from dotenv import load_dotenv
 from sqlalchemy import Engine
 
 from lolcoach import safe_console_output
+from lolcoach.api import LOOPBACK_HOSTS
 from lolcoach.archive import RawArchive
 from lolcoach.coach.llm import LLMError, provider_from_env
 from lolcoach.coach.service import Coach
@@ -34,8 +35,6 @@ from lolcoach.riot import RiotClient
 
 if TYPE_CHECKING:
     from lolcoach.api.app import SyncFunction
-
-LOOPBACK_HOSTS = ("127.0.0.1", "localhost", "::1")
 
 DEFAULT_PORT = 8765
 DEFAULT_TOKEN_FILE = "donnees/api-token"

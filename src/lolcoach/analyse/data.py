@@ -232,10 +232,6 @@ def iter_matches(engine: Engine, match_ids: Sequence[str], wards: bool = False
                 yield loaded[match_id]
 
 
-def load_matches(engine: Engine, match_ids: Sequence[str]) -> list[MatchData]:
-    return list(iter_matches(engine, match_ids))
-
-
 def load_match(engine: Engine, match_id: str) -> MatchData | None:
     return next(iter_matches(engine, [match_id]), None)
 

@@ -29,20 +29,18 @@ from lolcoach.analyse.benchmarks import (
     ALL_TIERS,
     BenchmarkBuilder,
     Benchmarks,
-    build_benchmarks,
 )
 from lolcoach.analyse.data import all_match_ids, iter_matches
 from lolcoach.analyse.metrics import (
     METRICS_BY_KEY,
     ROLE_LABELS,
     compute_game,
-    iter_population,
 )
 from lolcoach.analyse.references import HIGH_TIERS, ChampionReferences, ReferenceBuilder
 from lolcoach.config import database_url, models_dir
 from lolcoach.db import init_db
 from lolcoach.modele.draft import DraftModel, describe, load_drafts, train_draft_model
-from lolcoach.modele.winprob import WinProbModel, WinProbTrainer, train_winprob
+from lolcoach.modele.winprob import WinProbModel, WinProbTrainer
 
 DRAFT_FILE = "draft.json"
 WINPROB_FILE = "victoire.json"
@@ -133,21 +131,6 @@ def _or_raise(result: T | ValueError) -> T:
     if isinstance(result, ValueError):
         raise result
     return result
-
-
-def train_winprob_from_db(engine: Engine, patch: str | None, test_ratio: float) -> WinProbModel:
-    with engine.connect() as conn:
-        match_ids = all_match_ids(conn, patch)
-    return train_winprob(iter_matches(engine, match_ids), test_ratio)
-
-
-def train_benchmarks(engine: Engine, patch: str | None) -> Benchmarks:
-    with engine.connect() as conn:
-        match_ids = all_match_ids(conn, patch, timeline_only=False)
-    benchmarks = build_benchmarks(iter_population(engine, match_ids))
-    if not benchmarks.groups:
-        raise ValueError("Pas assez de parties pour établir des repères.")
-    return benchmarks
 
 
 def print_draft(model: DraftModel) -> None:

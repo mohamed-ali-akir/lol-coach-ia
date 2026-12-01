@@ -10,12 +10,13 @@ import pytest
 from sqlalchemy import create_engine
 
 from lolcoach import db
-from lolcoach.analyse.benchmarks import Benchmarks
-from lolcoach.analyse.data import Event, MatchData
+from lolcoach.analyse.benchmarks import Benchmarks, build_benchmarks
+from lolcoach.analyse.data import Event, MatchData, all_match_ids, iter_matches
+from lolcoach.analyse.metrics import iter_population
 from lolcoach.db import init_db
 from lolcoach.demo import DEMO_PUUID, fill_demo_database
 from lolcoach.modele import cli as training
-from lolcoach.modele.winprob import WinProbModel
+from lolcoach.modele.winprob import WinProbModel, train_winprob
 from lolcoach.simulation import simulate_match
 
 POSITIONS = ["TOP", "JUNGLE", "MIDDLE", "BOTTOM", "UTILITY"]
@@ -182,8 +183,9 @@ def demo(tmp_path_factory) -> Demo:
     factory = EngineFactory(folder)
     engine = factory("demo")
     fill_demo_database(engine, n_matches=300, seed=7)
-    benchmarks = training.train_benchmarks(engine, None)
-    winprob = training.train_winprob_from_db(engine, None, 0.2)
+    with engine.connect() as conn:
+        benchmarks = build_benchmarks(iter_population(engine, all_match_ids(conn, None, False)))
+        winprob = train_winprob(iter_matches(engine, all_match_ids(conn)), 0.2)
     benchmarks.save(folder / training.BENCHMARKS_FILE)
     winprob.save(folder / training.WINPROB_FILE)
     training.train_draft(engine, None, 0.2).save(folder / training.DRAFT_FILE)
