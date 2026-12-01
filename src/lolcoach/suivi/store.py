@@ -235,7 +235,13 @@ def record_ai_analysis(engine: Engine, puuid: str, match_id: str, source: str,
             except TrackingError as exc:
                 record.ignored.append(str(exc))
                 continue
-            errors = [e for e in map(parse_error, moment.get("erreurs") or []) if e]
+            raw_errors = moment.get("erreurs") or []
+            if not isinstance(raw_errors, list):
+                # Un nombre levait TypeError (hors des erreurs attendues : la surveillance
+                # s'arrêtait) ; un texte était lu lettre par lettre.
+                record.ignored.append("« erreurs » d'un moment qui n'est pas une liste")
+                raw_errors = []
+            errors = [e for e in map(parse_error, raw_errors) if e]
             summary = str(moment.get("resume") or "")[:150]
             situation_id = _inserted_id(conn.execute(sit.insert().values(
                 match_id=match_id, puuid=puuid, type=KEY_MOMENT, ts_ms=ts,
