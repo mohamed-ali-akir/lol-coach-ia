@@ -215,6 +215,15 @@ def test_notes_and_reports(engine):
         store.add_note(engine, "p2", "x", minute="8h10")
     report_id = store.save_report(engine, "p2", "EUW1_1", "claude-code", "Rapport complet")
     assert store.reports(engine, "p2")[0]["id"] == report_id
+    # Nom de fournisseur tiré d'un long nom de modèle : coupé à la taille de la colonne, le
+    # rapport rédigé n'est pas perdu (il était refusé au-delà de 40 caractères).
+    long_name = "ollama:hf.co/bartowski/Meta-Llama-3.1-8B-Instruct-GGUF:Q4_K_M"
+    store.save_report(engine, "p2", "EUW1_1", long_name, "Rapport rédigé")
+    assert store.reports(engine, "p2")[0]["author"] == long_name.lower()[:store.MAX_AUTHOR]
+    record = store.record_ai_analysis(engine, "p2", "EUW1_1", long_name, {"moments": []})
+    assert record.ignored == []
+    with pytest.raises(store.TrackingError):
+        store.save_report(engine, "p2", "EUW1_1", "Pas un auteur !", "x")
 
 
 def _seed_history(engine, pattern):
