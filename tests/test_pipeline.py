@@ -186,6 +186,17 @@ def test_backfill_replaces_match_without_timeline(engine):
     assert row["duration_s"] == match["info"]["gameDuration"]
 
 
+def test_backfill_stops_when_riot_keeps_failing(engine):
+    ids = [f"EUW1_{i}" for i in range(1, 11)]
+    for match_id in ids:  # 10 parties enregistrées sans timeline
+        pipeline.store_match(engine, make_match(match_id), None, "GOLD")
+    riot = FakeRiot(matches={i: make_match(i) for i in ids})
+    riot.failing = set(ids)
+    with pytest.raises(RiotError, match="Trop d'erreurs"):
+        pipeline.backfill_timelines(riot, engine)
+    assert len(riot.match_calls) == pipeline.MAX_CONSECUTIVE_ERRORS
+
+
 def test_reimport_rebuilds_database_from_archive(engine, new_engine, tmp_path):
     riot = riot_with_simulated(2)
     riot.matches_by_player = {"p1": ["SIM1_1", "SIM1_2"]}

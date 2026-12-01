@@ -63,6 +63,8 @@ def test_end_of_game_and_phase():
     assert client.gameflow_phase() == "EndOfGame"
     assert client.end_of_game_game_id() == 777  # repli sur la session
     assert lcu_with({}).end_of_game_game_id() is None
+    odd = lcu_with({("GET", "/lol-gameflow/v1/session"): {"gameData": ["inattendu"]}})
+    assert odd.end_of_game_game_id() is None
 
 
 def test_replay_download_then_ready():

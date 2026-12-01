@@ -8,7 +8,7 @@ faits séparément du texte et de garantir que le texte n'invente rien.
 from __future__ import annotations
 
 from dataclasses import dataclass, field
-from datetime import UTC, datetime
+from datetime import UTC, datetime, tzinfo
 
 import numpy as np
 from sqlalchemy import Engine
@@ -38,6 +38,13 @@ COMEBACK_LOW = 0.30
 
 class ReportError(Exception):
     """Le rapport ne peut pas être établi (partie inconnue, joueur absent…)."""
+
+
+def game_date(game_creation_ms: int, tz: tzinfo | None = None) -> str:
+    """Date d'une partie à l'heure du PC (ou de `tz`) : en UTC, une partie jouée à 0 h 30 à
+    Paris était datée de la veille."""
+    return (datetime.fromtimestamp(game_creation_ms / 1000, UTC).astimezone(tz)
+            .strftime("%d/%m/%Y"))
 
 
 @dataclass
@@ -203,7 +210,7 @@ def report_for(match: MatchData, puuid: str, benchmarks: Benchmarks | None,
     report = MatchReport(
         match_id=match.match_id,
         puuid=puuid,
-        date=datetime.fromtimestamp(match.game_creation / 1000, UTC).strftime("%d/%m/%Y"),
+        date=game_date(match.game_creation),
         champion=player["champion_name"],
         role=player["position"],
         win=bool(player["win"]),

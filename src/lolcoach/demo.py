@@ -6,9 +6,12 @@ Sert à essayer toutes les commandes du projet, et de jeu de données commun aux
 
 from __future__ import annotations
 
+import os
+from pathlib import Path
+
 from sqlalchemy import Engine
 
-from lolcoach import db
+from lolcoach import db, safe_console_output
 from lolcoach.collecte import pipeline
 from lolcoach.simulation import Profile, Tracked, simulate_dataset
 
@@ -32,11 +35,23 @@ def fill_demo_database(engine: Engine, n_matches: int = 600, seed: int = 7,
     return (n_matches + tracked_every - 1) // tracked_every
 
 
+def explore_commands(database: Path, models: Path, os_name: str = os.name) -> list[str]:
+    """Commandes à taper pour explorer la démo. La forme `VAR=valeur commande` n'existe que
+    dans les shells POSIX : sous Windows, les variables sont posées à part, en PowerShell."""
+    commands = [f"lolcoach-coach objectifs {DEMO_PUUID} --proposer",
+                f"lolcoach-coach parties {DEMO_PUUID}"]
+    if os_name == "nt":
+        return [f'$env:DATABASE_URL = "sqlite:///{database}"; '
+                f'$env:LOLCOACH_MODELS_DIR = "{models}"', *commands]
+    prefix = f"DATABASE_URL=sqlite:///{database} LOLCOACH_MODELS_DIR={models}"
+    return [f"{prefix} {command}" for command in commands]
+
+
 def main(argv: list[str] | None = None) -> None:
     """Commande `lolcoach-demo` : construit une base de démonstration, entraîne les
     modèles dessus et montre un diagnostic et un rapport."""
+    safe_console_output()
     import argparse
-    from pathlib import Path
 
     from lolcoach.coach.service import Coach
     from lolcoach.modele import cli as training
@@ -80,6 +95,5 @@ def main(argv: list[str] | None = None) -> None:
     print("\n" + "=" * 78)
     print("Attention : ces parties sont simulées, les chiffres ne valent que comme exemple.")
     print("Pour explorer la démo avec les autres commandes :")
-    prefix = f"DATABASE_URL=sqlite:///{database} LOLCOACH_MODELS_DIR={models}"
-    print(f"  {prefix} lolcoach-coach objectifs {DEMO_PUUID} --proposer")
-    print(f"  {prefix} lolcoach-coach parties {DEMO_PUUID}")
+    for command in explore_commands(database, models):
+        print(f"  {command}")

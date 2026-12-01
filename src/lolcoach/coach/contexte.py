@@ -12,7 +12,7 @@ from lolcoach import opgg
 from lolcoach.analyse.deaths import clock
 from lolcoach.analyse.metrics import FAMILY_OF
 from lolcoach.analyse.report import MatchReport
-from lolcoach.coach.service import Coach
+from lolcoach.coach.service import Coach, ReportResult
 from lolcoach.connaissances import Card, load_cards, search
 from lolcoach.suivi import store as tracking
 from lolcoach.suivi.catalogue import BY_CODE, describe_for_ai
@@ -89,9 +89,11 @@ def _round(value: float | None) -> float | None:
     return None if value is None else round(value, 1)
 
 
-def coaching_context(coach: Coach, puuid: str, match_id: str | None = None) -> dict[str, Any]:
-    """Faits de la partie, erreurs repérées, progression, notes, fiches utiles, catalogue."""
-    result = coach.report(puuid, match_id)
+def coaching_context(coach: Coach, puuid: str, match_id: str | None = None,
+                     computed: ReportResult | None = None) -> dict[str, Any]:
+    """Faits de la partie, erreurs repérées, progression, notes, fiches utiles, catalogue.
+    `computed` : rapport de cette partie déjà établi, pour ne pas le recalculer."""
+    result = computed if computed is not None else coach.report(puuid, match_id)
     report = result.report
     context: dict[str, Any] = {"rapport_factuel": result.text}
     if report is None:

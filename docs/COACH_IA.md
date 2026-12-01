@@ -123,6 +123,8 @@ Un replay ne se lit que sur le patch où la partie a été jouée : analyse tes 
   ces jetons sont remplacés : `{prompt}` (la consigne), `{prompt_file}`, `{schema_file}` (le
   schéma JSON attendu), `{images}` (un argument par image), `{dossier}`. Rien ne passe par un
   interpréteur de commandes ; une consigne de plus de 6 000 caractères est passée par fichier.
+  Sous Windows, un chemin comme `C:\Outils\claude.exe` s'écrit tel quel (entre guillemets
+  s'il contient une espace).
 
 Les commandes (`agy`, `claude-code`, `commande`, et `agy` pour les fiches) sont lancées sans les
 clés du projet : `ANTHROPIC_API_KEY`, `RIOT_API_KEY`, `GEMINI_API_KEY`, `GOOGLE_API_KEY`,

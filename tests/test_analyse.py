@@ -10,7 +10,7 @@ from conftest import kill, make_data, make_match, simulated
 from lolcoach import db
 from lolcoach.analyse import benchmarks as bm
 from lolcoach.analyse import metrics as mt
-from lolcoach.analyse.data import Event, all_match_ids, load_match, load_matches, recent_match_ids
+from lolcoach.analyse.data import Event, all_match_ids, iter_matches, load_match, recent_match_ids
 from lolcoach.analyse.diagnostic import DiagnosticError, build_diagnostic, diagnose
 from lolcoach.collecte import pipeline
 from lolcoach.collecte.parse import parse_match
@@ -46,7 +46,7 @@ def test_legacy_matches_without_participant_ids_are_skipped(engine):
         row["participant_id"] = None  # comme une partie collectée par la version 0.1
     with engine.begin() as conn:
         db.save_match(conn, *parsed)
-    assert load_matches(engine, ["EUW1_1", "EUW1_inconnue"]) == []
+    assert list(iter_matches(engine, ["EUW1_1", "EUW1_inconnue"])) == []
     with engine.connect() as conn:
         assert recent_match_ids(conn, rows[0]["puuid"], 10) == []
         assert all_match_ids(conn) == [] and all_match_ids(conn, timeline_only=False) == ["EUW1_1"]
@@ -67,7 +67,7 @@ def test_matches_are_loaded_in_requested_order_across_chunks(demo):
         ids = all_match_ids(conn)
     assert len(ids) == 300
     wanted = ids[::-1][:250]  # plus d'un lot, dans l'ordre inverse
-    assert [m.match_id for m in load_matches(demo.engine, wanted)] == wanted
+    assert [m.match_id for m in iter_matches(demo.engine, wanted)] == wanted
 
 
 # --- statistiques ---
@@ -357,6 +357,8 @@ def test_stability_reads_each_match_once(engine):
     assert sum(len(g) for g in games.values()) > len(puuids)
     selects = [s for s in statements if s.lstrip().upper().startswith("SELECT")]
     assert len(selects) <= 6, selects  # liste des parties + un lot de parties
+    # La liste des parties ne lit que les joueurs demandés, pas tous les joueurs classés.
+    assert "participants.puuid IN" in selects[0], selects[0]
 
 
 def test_spearman_handles_ties():

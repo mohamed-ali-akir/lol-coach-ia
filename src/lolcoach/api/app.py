@@ -33,6 +33,7 @@ from starlette.types import ASGIApp, Message, Receive, Scope, Send
 from lolcoach import __doc__ as _package_doc
 from lolcoach.analyse.diagnostic import DiagnosticError
 from lolcoach.analyse.report import ReportError
+from lolcoach.api import LOOPBACK_HOSTS
 from lolcoach.coach.goals import DEFAULT_WINDOW, MAX_WINDOW, MIN_WINDOW, GoalError
 from lolcoach.coach.service import Coach
 from lolcoach.collecte.pipeline import CollectStats
@@ -43,7 +44,6 @@ log = logging.getLogger(__name__)
 
 API_VERSION = "1"
 MAX_BODY_BYTES = 16 * 1024  # les corps attendus font quelques dizaines d'octets
-LOOPBACK_HOSTS = ("127.0.0.1", "localhost", "::1")
 Role = Literal["TOP", "JUNGLE", "MIDDLE", "BOTTOM", "UTILITY"]
 Puuid = Annotated[str, Path(pattern=PUUID_RE.pattern, description="Identifiant Riot du joueur")]
 MatchId = Annotated[str, Path(pattern=MATCH_ID_RE.pattern)]

@@ -26,6 +26,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
+from lolcoach.analyse.deaths import clock as game_clock
 from lolcoach.analyse.report import MatchReport, ReportError
 from lolcoach.client_lol.lcu import END_PHASES, LcuClient, LcuError, read_lockfile
 from lolcoach.client_lol.replay import (
@@ -198,10 +199,10 @@ def look_at_captures(vision: VisionProvider, captures: list[Capture], champion: 
         except AIError as exc:  # un moment raté ne fait pas perdre les autres
             payload.setdefault("echecs", []).append(f"{capture.moment.reason[:60]} : {exc}")
             continue
-        clock = f"{capture.moment.ts_ms // 60_000}:{capture.moment.ts_ms // 1000 % 60:02d}"
+        minute = game_clock(capture.moment.ts_ms)
         for moment in answer.get("moments") or []:
             if isinstance(moment, dict):
-                moment.setdefault("minute", clock)
+                moment.setdefault("minute", minute)
                 payload["moments"].append(moment)
         payload["propositions"] += [p for p in answer.get("propositions") or []
                                     if isinstance(p, dict)]
@@ -236,8 +237,10 @@ def after_game(coach: Coach, puuid: str, match_id: str, options: Options,
     sont notées dans `warnings`."""
     result = AfterGame(match_id)
     coach.track(puuid, match_ids=[match_id])
-    context = coaching_context(coach, puuid, match_id)
-    report = coach.report(puuid, match_id).report
+    # Le rapport est établi une fois et sert au contexte : il était calculé deux fois.
+    computed = coach.report(puuid, match_id)
+    context = coaching_context(coach, puuid, match_id, computed)
+    report = computed.report
 
     if options.replay and report is not None and report.has_timeline:
         try:

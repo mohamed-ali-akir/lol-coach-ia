@@ -1,8 +1,9 @@
 """Les statistiques suivies pour chaque joueur et chaque partie.
 
-Ajouter une statistique = ajouter une entrée à `METRICS`. Les repères, le diagnostic,
-les objectifs et le rapport la prennent alors en compte sans autre changement (il faut
-seulement relancer `lolcoach-entrainer` pour recalculer les repères).
+Ajouter une statistique = ajouter une entrée à `METRICS` et son thème à `FAMILY_OF` (un
+test vérifie que les deux restent alignés). Les repères, le diagnostic, les objectifs et le
+rapport la prennent alors en compte sans autre changement (il faut seulement relancer
+`lolcoach-entrainer` pour recalculer les repères).
 """
 
 from __future__ import annotations

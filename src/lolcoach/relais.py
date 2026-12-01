@@ -42,6 +42,7 @@ from typing import Any
 
 from dotenv import load_dotenv
 
+from lolcoach import safe_console_output
 from lolcoach.connaissances import ROLES, KnowledgeError, load_cards, write_card
 from lolcoach.fiches_cli import ask_for_cards, canonical_url, cards_from_answer, youtube_id
 from lolcoach.ia.fournisseurs import AIError
@@ -522,6 +523,7 @@ def _run(args: argparse.Namespace) -> int:
 
 
 def main(argv: list[str] | None = None) -> None:
+    safe_console_output()
     args = build_parser().parse_args(argv)
     try:
         code = _run(args)

@@ -15,6 +15,7 @@ import argparse
 import logging
 import sys
 
+from lolcoach import safe_console_output
 from lolcoach.archive import RawArchive
 from lolcoach.collecte import pipeline, verification
 from lolcoach.config import ConfigError, load_config
@@ -75,6 +76,7 @@ def build_parser() -> argparse.ArgumentParser:
 
 
 def main(argv: list[str] | None = None) -> None:
+    safe_console_output()
     args = build_parser().parse_args(argv)
     logging.basicConfig(level=logging.INFO, format="%(message)s")
     try:
