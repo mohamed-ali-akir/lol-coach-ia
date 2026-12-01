@@ -123,10 +123,12 @@ class LcuClient:
         if isinstance(stats, dict) and isinstance(stats.get("gameId"), int) and stats["gameId"]:
             return int(stats["gameId"])
         session = self._request("GET", "/lol-gameflow/v1/session")
-        if isinstance(session, dict):
-            game_id = (session.get("gameData") or {}).get("gameId")
-            if isinstance(game_id, int) and game_id:
-                return game_id
+        # « gameData » d'une autre forme (liste, texte) levait AttributeError, que la
+        # surveillance n'attend pas : elle s'arrêtait.
+        game_data = session.get("gameData") if isinstance(session, dict) else None
+        game_id = game_data.get("gameId") if isinstance(game_data, dict) else None
+        if isinstance(game_id, int) and game_id:
+            return game_id
         return None
 
     def replay_state(self, game_id: int) -> str:
