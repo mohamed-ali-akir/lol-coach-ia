@@ -357,6 +357,8 @@ def test_stability_reads_each_match_once(engine):
     assert sum(len(g) for g in games.values()) > len(puuids)
     selects = [s for s in statements if s.lstrip().upper().startswith("SELECT")]
     assert len(selects) <= 6, selects  # liste des parties + un lot de parties
+    # La liste des parties ne lit que les joueurs demandés, pas tous les joueurs classés.
+    assert "participants.puuid IN" in selects[0], selects[0]
 
 
 def test_spearman_handles_ties():

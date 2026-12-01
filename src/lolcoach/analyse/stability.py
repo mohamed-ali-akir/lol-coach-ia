@@ -23,7 +23,7 @@ from sqlalchemy import Engine, select
 
 from lolcoach import db
 from lolcoach.analyse.benchmarks import Benchmarks, Stability
-from lolcoach.analyse.data import iter_matches
+from lolcoach.analyse.data import CHUNK, iter_matches
 from lolcoach.analyse.metrics import GameMetrics, compute_game, metrics_for
 
 MIN_GAMES_PER_PLAYER = 10  # parties au poste principal pour qu'un joueur compte
@@ -112,17 +112,22 @@ def tracked_games(engine: Engine, puuids: Sequence[str], limit: int
     suivis."""
     wanted: dict[str, list[str]] = {puuid: [] for puuid in puuids}
     part, match = db.participants, db.matches
+    asked = list(wanted)
     with engine.connect() as conn:
-        rows = conn.execute(
-            select(part.c.puuid, match.c.match_id)
-            .join(match, match.c.match_id == part.c.match_id)
-            .join(db.players, db.players.c.puuid == part.c.puuid)
-            .where(db.players.c.tier.is_not(None), part.c.participant_id.is_not(None))
-            .order_by(part.c.puuid, match.c.game_creation.desc(), match.c.match_id))
-        for puuid, match_id in rows:
-            ids = wanted.get(puuid)
-            if ids is not None and len(ids) < limit:
-                ids.append(match_id)
+        # Seulement les joueurs demandés, par lots : sans ce filtre, toutes les parties de tous
+        # les joueurs classés de la base étaient lues, même au-delà des `MAX_PLAYERS`.
+        for start in range(0, len(asked), CHUNK):
+            rows = conn.execute(
+                select(part.c.puuid, match.c.match_id)
+                .join(match, match.c.match_id == part.c.match_id)
+                .join(db.players, db.players.c.puuid == part.c.puuid)
+                .where(db.players.c.tier.is_not(None), part.c.participant_id.is_not(None),
+                       part.c.puuid.in_(asked[start:start + CHUNK]))
+                .order_by(part.c.puuid, match.c.game_creation.desc(), match.c.match_id))
+            for puuid, match_id in rows:
+                ids = wanted[puuid]
+                if len(ids) < limit:
+                    ids.append(match_id)
     players_of: dict[str, list[str]] = defaultdict(list)
     for puuid, ids in wanted.items():
         for match_id in ids:

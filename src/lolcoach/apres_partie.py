@@ -237,8 +237,10 @@ def after_game(coach: Coach, puuid: str, match_id: str, options: Options,
     sont notées dans `warnings`."""
     result = AfterGame(match_id)
     coach.track(puuid, match_ids=[match_id])
-    context = coaching_context(coach, puuid, match_id)
-    report = coach.report(puuid, match_id).report
+    # Le rapport est établi une fois et sert au contexte : il était calculé deux fois.
+    computed = coach.report(puuid, match_id)
+    context = coaching_context(coach, puuid, match_id, computed)
+    report = computed.report
 
     if options.replay and report is not None and report.has_timeline:
         try:
