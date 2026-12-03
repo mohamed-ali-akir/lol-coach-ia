@@ -50,6 +50,18 @@ def test_goal_is_measured_only_on_games_played_after_creation(small):
     assert "Après 4 parties" in g.render_goal(progress)
 
 
+def test_old_open_goal_does_not_hide_the_games_of_a_newer_one(small, monkeypatch):
+    """Un vieil objectif resté ouvert (poste jamais rejoué) limitait la lecture aux
+    HISTORY_GAMES parties qui le suivent : l'objectif récent ne voyait aucune partie."""
+    engine, games = small
+    monkeypatch.setattr(g, "HISTORY_GAMES", 3)
+    g.create_goal(engine, DEMO_PUUID, "cs_per_min", "TOP", 4.6, 5.3, 5, now=before(games, 0))
+    recent = g.create_goal(engine, DEMO_PUUID, "deaths_per_10", "MIDDLE", 4.0, 3.0, 5,
+                           now=before(games, 6))
+    progress = {p.id: p for p in g.evaluate_goals(engine, DEMO_PUUID)}
+    assert progress[recent].games_played == 3  # parties 6, 7 et 8 (borne : 3 parties lues)
+
+
 def test_goal_closes_when_the_window_is_complete(small):
     engine, games = small
     easy = g.create_goal(engine, DEMO_PUUID, "cs_per_min", "MIDDLE", 1.0, 2.0, 3,
