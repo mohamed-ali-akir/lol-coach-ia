@@ -28,6 +28,13 @@ def test_parse_and_round_trip(tmp_path):
         k.write_card(card, tmp_path)  # pas d'écrasement par défaut
 
 
+def test_champion_with_comma_stays_one_name():
+    """Un nom proposé par une IA avec une virgule ou un crochet était relu comme deux noms."""
+    card = k.parse_card(CARD)
+    card.champions = ["Nunu, Willump", "Lee [Sin]"]
+    assert k.parse_card(card.to_markdown()).champions == ["Nunu Willump", "Lee Sin"]
+
+
 @pytest.mark.parametrize("bad", [
     "pas d'en-tête",
     CARD.replace("id: jgl-setup-drake", "id: ../../etc"),
