@@ -117,7 +117,13 @@ class Coach:
         return self._references.get() if self._references.available() else None
 
     def models_status(self) -> dict[str, bool]:
-        return {"reperes": self._benchmarks.available(), "victoire": self.winprob() is not None,
+        # Un victoire.json abîmé levait ArtifactError : le serveur ne démarrait pas (trace
+        # Python) et /status répondait 503 au lieu de dire le modèle absent.
+        try:
+            winprob = self.winprob() is not None
+        except ArtifactError:
+            winprob = False
+        return {"reperes": self._benchmarks.available(), "victoire": winprob,
                 "references": self._references.available()}
 
     def _finish(self, text: str, use_llm: bool) -> tuple[str, bool, str | None, str | None]:

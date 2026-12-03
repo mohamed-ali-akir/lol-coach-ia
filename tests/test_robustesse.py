@@ -477,3 +477,13 @@ def test_no_assert_in_application_code():
         found += [f"{path.name}:{node.lineno}" for node in ast.walk(tree)
                   if isinstance(node, ast.Assert)]
     assert found == []
+
+
+def test_damaged_winprob_model_is_reported_missing(engine, tmp_path):
+    """Un victoire.json abîmé faisait planter le démarrage de l'API (models_status)."""
+    from lolcoach.coach.service import Coach
+
+    models = tmp_path / "modeles"
+    models.mkdir()
+    (models / "victoire.json").write_text("{abîmé", encoding="utf-8")
+    assert Coach(engine, models).models_status()["victoire"] is False
