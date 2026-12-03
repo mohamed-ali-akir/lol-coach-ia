@@ -275,12 +275,23 @@ def record_ai_analysis(engine: Engine, puuid: str, match_id: str, source: str,
                 evidence=error["evidence"]))
             accepted += 1
         record.errors = accepted
+        # Les propositions restent d'une analyse à l'autre : réanalyser la partie avec la même
+        # source les ajoutait une seconde fois. Un nom déjà proposé pour cette partie est ignoré.
+        props = db.error_proposals
+        known = {label.casefold() for label in conn.execute(
+            select(props.c.label).where(props.c.puuid == puuid, props.c.match_id == match_id,
+                                        props.c.source == source)).scalars()}
         for raw in proposals[:10]:
             if not isinstance(raw, dict) or not str(raw.get("nom") or "").strip():
                 record.ignored.append("proposition sans nom")
                 continue
+            label = str(raw["nom"]).strip()[:120]
+            if label.casefold() in known:
+                record.ignored.append(f"proposition déjà notée : {label[:40]}")
+                continue
+            known.add(label.casefold())
             conn.execute(db.error_proposals.insert().values(
-                puuid=puuid, match_id=match_id, label=str(raw["nom"]).strip()[:120],
+                puuid=puuid, match_id=match_id, label=label,
                 description=str(raw.get("description") or "")[:MAX_TEXT], source=source,
                 status="a_examiner", created_at=now))
             record.proposals += 1

@@ -150,6 +150,13 @@ def test_ai_analysis_is_validated(engine):
                              {"moments": [{"minute": "3:00", "erreurs": []}]})
     assert store.match_errors(engine, "p2", "EUW1_1") == []
     assert len(store.proposals(engine, "p2")) == 1  # les propositions restent
+    # … sans être ajoutées une seconde fois quand l'IA les refait.
+    again = store.record_ai_analysis(engine, "p2", "EUW1_1", "gemini:gemini-4-argon", {
+        "moments": [], "propositions": [{"nom": "smite gardé trop tôt "},
+                                        {"nom": "Ward oubliée"}, {"nom": "WARD OUBLIÉE"}]})
+    assert again.proposals == 1
+    assert sorted(p["label"] for p in store.proposals(engine, "p2")) == [
+        "Smite gardé trop tôt", "Ward oubliée"]
 
     with pytest.raises(store.TrackingError):
         store.record_ai_analysis(engine, "p2", "EUW1_404", "gemini", payload)
