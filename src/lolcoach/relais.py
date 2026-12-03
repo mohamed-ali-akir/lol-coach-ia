@@ -45,7 +45,7 @@ from dotenv import load_dotenv
 from lolcoach import safe_console_output
 from lolcoach.connaissances import ROLES, KnowledgeError, load_cards, write_card
 from lolcoach.fiches_cli import ask_for_cards, canonical_url, cards_from_answer, youtube_id
-from lolcoach.ia.fournisseurs import AIError
+from lolcoach.ia.fournisseurs import AIError, command_env
 
 VERSION = 1
 DEFAULT_PREFIX = "relais"
@@ -100,11 +100,17 @@ class Git:
         self.remote = remote or os.environ.get("LOLCOACH_RELAIS_DISTANT", "").strip() \
             or DEFAULT_REMOTE
 
+    @staticmethod
+    def env() -> dict[str, str]:
+        """Environnement de git : sans les clés du projet (git lance des crochets et des
+        assistants d'identification qui n'en ont pas besoin), avec l'identité du relais."""
+        return {**command_env(), **IDENTITY}
+
     def run(self, *args: str, data: bytes | None = None) -> str:
         try:
             done = subprocess.run(
                 ["git", *args], cwd=self.cwd, input=data, capture_output=True,
-                timeout=GIT_TIMEOUT_S, check=False, env={**os.environ, **IDENTITY})
+                timeout=GIT_TIMEOUT_S, check=False, env=self.env())
         except (OSError, subprocess.TimeoutExpired) as exc:
             raise RelayError(f"git {args[0]} : {exc}") from exc
         if done.returncode != 0:
@@ -143,7 +149,8 @@ class Git:
             raise RelayError(f"{name} trop volumineux ({size} octets)")
         try:
             done = subprocess.run(["git", "cat-file", "blob", f"{sha}:{name}"], cwd=self.cwd,
-                                  capture_output=True, timeout=GIT_TIMEOUT_S, check=False)
+                                  capture_output=True, timeout=GIT_TIMEOUT_S, check=False,
+                                  env=self.env())
         except (OSError, subprocess.TimeoutExpired) as exc:
             raise RelayError(f"git cat-file {name} : {exc}") from exc
         return done.stdout if done.returncode == 0 else None
