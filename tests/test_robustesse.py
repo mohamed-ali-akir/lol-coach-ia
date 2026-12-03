@@ -77,17 +77,21 @@ def test_a_refused_player_does_not_block_the_queue(engine):
         def match_ids(self, puuid, count=20, start_time=None):
             if puuid == "refuse":
                 raise RiotRefused("L'API Riot a refusé la requête (400).")
+            if puuid == "BOT":  # comme RiotClient.match_ids (validate_puuid)
+                raise ValueError("puuid invalide")
             if puuid == "panne":
                 raise RiotError("L'API Riot répond 503 malgré plusieurs tentatives.")
             return super().match_ids(puuid, count, start_time)
 
     riot = Riot({"ok": ["EUW1_1"]}, {"EUW1_1": make_match("EUW1_1")})
     with engine.begin() as conn:
-        for puuid in ("refuse", "panne", "ok"):
+        # « BOT » : identifiant d'un bot, entré par la boule de neige ; son ValueError
+        # arrêtait toute la collecte, à chaque lancement.
+        for puuid in ("refuse", "BOT", "panne", "ok"):
             db.add_player(conn, puuid, None, None)
 
     stats = pipeline.collect_matches(riot, engine)
-    assert stats.saved == 1 and stats.errors == 2  # le joueur suivant est bien traité
+    assert stats.saved == 1 and stats.errors == 3  # le joueur suivant est bien traité
     with engine.connect() as conn:
         waiting = [p[0] for p in db.players_to_fetch(conn, 10)]
     assert waiting == ["panne"]  # refus définitif : écarté ; panne passagère : reste en file
