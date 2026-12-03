@@ -30,7 +30,6 @@ import shlex
 import shutil
 import subprocess
 import tempfile
-import time
 from collections.abc import Callable, Mapping, Sequence
 from pathlib import Path
 from typing import Any, Protocol
@@ -310,8 +309,7 @@ class CommandProvider:
 class GeminiProvider:
     """API Gemini via le SDK officiel `google-genai` (clé GEMINI_API_KEY ou GOOGLE_API_KEY)."""
 
-    def __init__(self, model: str = DEFAULT_GEMINI_MODEL, client: Any = None,
-                 sleep: Callable[[float], None] = time.sleep) -> None:
+    def __init__(self, model: str = DEFAULT_GEMINI_MODEL, client: Any = None) -> None:
         try:
             from google import genai
             from google.genai import types
@@ -320,7 +318,6 @@ class GeminiProvider:
         self._types = types
         self._client = client or genai.Client()
         self._model = model
-        self._sleep = sleep
         self.name = f"gemini:{model}"
 
     def _generate(self, contents: list[Any], schema: dict[str, Any] | None) -> Any:
