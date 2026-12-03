@@ -213,6 +213,11 @@ def test_rate_limiter_syncs_with_the_count_riot_reports():
     limiter.acquire()
     assert clock.sleeps and sum(clock.sleeps) >= 119  # le 101e attend la fin de la fenêtre
 
+    # Un décompte énorme est ramené à la limite : il allouait une entrée par appel annoncé.
+    huge = RateLimiter([(100, 120.0)], clock=clock, sleep=clock.sleep)
+    huge.sync_counts([(10**7, 120.0)])
+    assert len(huge._calls[0]) == 100
+
     # Un décompte plus bas que le nôtre ne retire rien (prudence).
     other = RateLimiter([(3, 10.0)], clock=clock, sleep=clock.sleep)
     for _ in range(3):

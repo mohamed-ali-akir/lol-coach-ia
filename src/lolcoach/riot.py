@@ -145,11 +145,13 @@ class RateLimiter:
         """
         with self._lock:
             now = self._clock()
-            for (_count, window), calls in zip(self._limits, self._calls, strict=True):
+            for (count, window), calls in zip(self._limits, self._calls, strict=True):
                 span = window + self._margin
                 while calls and calls[0] <= now - span:
                     calls.popleft()
-                seen = max((n for n, w in counts if w == window), default=0)
+                # Au-delà de la limite, noter plus d'appels ne fait pas attendre plus longtemps :
+                # un décompte énorme (« 1000000000:120 ») allouait autant d'entrées.
+                seen = min(count, max((n for n, w in counts if w == window), default=0))
                 calls.extend([now] * max(0, seen - len(calls)))
 
     def acquire(self) -> None:
