@@ -178,3 +178,38 @@ def test_replay_not_open():
     replay = ReplayClient(http=http, sleep=lambda s: None, clock=lambda: next(clock))
     with pytest.raises(ReplayError, match="EnableReplayApi"):
         replay.wait_until_loaded(timeout_s=100)
+
+
+def test_check_fails_when_the_replay_api_is_off(tmp_path, monkeypatch, capsys):
+    """La Replay API désactivée était marquée « ✗ » mais `verifier` rendait 0, et un
+    game.cfg en cp1252 levait UnicodeDecodeError."""
+    from lolcoach import auto_cli
+
+    class FakeLcu:
+        def __init__(self, lockfile):
+            pass
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *exc):
+            pass
+
+        def gameflow_phase(self):
+            return "None"
+
+        def playback(self):
+            return {}
+
+    cfg = tmp_path / "game.cfg"
+    cfg.write_bytes("[General]\r\nNom=Équipe\r\nEnableReplayApi=0\r\n".encode("cp1252"))
+    monkeypatch.setattr(auto_cli, "read_lockfile", lambda: Lockfile(1, 2999, "pw", "https"))
+    monkeypatch.setattr(auto_cli, "LcuClient", FakeLcu)
+    monkeypatch.setattr(auto_cli, "install_dirs", lambda: [tmp_path])
+    monkeypatch.setattr(auto_cli, "find_game_cfg", lambda folder: cfg)
+    monkeypatch.setattr(auto_cli, "ReplayClient", lambda: FakeLcu(None))  # replay ouvert
+    monkeypatch.setattr(auto_cli, "vision_from_env", lambda: None)
+    monkeypatch.setattr(auto_cli, "writer_from_env", lambda: None)
+    monkeypatch.setenv("LOLCOACH_RIOT_ID", "Moi#EUW")
+    assert auto_cli._check() is False
+    assert "Replay API désactivée" in capsys.readouterr().out
