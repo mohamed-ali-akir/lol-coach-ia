@@ -14,6 +14,7 @@ from lolcoach.client_lol.replay import (
     enable_replay_api,
     find_game_cfg,
     merge_moments,
+    replay_api_enabled,
     thin_frames,
 )
 
@@ -180,7 +181,15 @@ def test_replay_not_open():
         replay.wait_until_loaded(timeout_s=100)
 
 
-def test_check_fails_when_the_replay_api_is_off(tmp_path, monkeypatch, capsys):
+@pytest.mark.parametrize("line", [
+    "EnableReplayApi=0",
+    # Une recherche de sous-chaîne les disait activées :
+    "EnableReplayApi=10",
+    ";EnableReplayApi=1",
+    "XEnableReplayApi=1",
+    "[HUD]\r\nEnableReplayApi=1",
+])
+def test_check_fails_when_the_replay_api_is_off(tmp_path, monkeypatch, capsys, line):
     """La Replay API désactivée était marquée « ✗ » mais `verifier` rendait 0, et un
     game.cfg en cp1252 levait UnicodeDecodeError."""
     from lolcoach import auto_cli
@@ -202,7 +211,7 @@ def test_check_fails_when_the_replay_api_is_off(tmp_path, monkeypatch, capsys):
             return {}
 
     cfg = tmp_path / "game.cfg"
-    cfg.write_bytes("[General]\r\nNom=Équipe\r\nEnableReplayApi=0\r\n".encode("cp1252"))
+    cfg.write_bytes(f"[General]\r\nNom=Équipe\r\n{line}\r\n".encode("cp1252"))
     monkeypatch.setattr(auto_cli, "read_lockfile", lambda: Lockfile(1, 2999, "pw", "https"))
     monkeypatch.setattr(auto_cli, "LcuClient", FakeLcu)
     monkeypatch.setattr(auto_cli, "install_dirs", lambda: [tmp_path])
@@ -213,3 +222,14 @@ def test_check_fails_when_the_replay_api_is_off(tmp_path, monkeypatch, capsys):
     monkeypatch.setenv("LOLCOACH_RIOT_ID", "Moi#EUW")
     assert auto_cli._check() is False
     assert "Replay API désactivée" in capsys.readouterr().out
+
+
+@pytest.mark.parametrize(("text", "enabled"), [
+    ("[General]\nEnableReplayApi=1\n", True),
+    ("[General]\n  enablereplayapi = 1 \n[HUD]\n", True),
+    ("[HUD]\nScale=1\n[General]\nEnableReplayApi=1", True),
+    ("EnableReplayApi=1\n", False),  # hors de toute section
+    ("", False),
+])
+def test_replay_api_enabled(text, enabled):
+    assert replay_api_enabled(text) is enabled

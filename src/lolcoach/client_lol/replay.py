@@ -41,6 +41,21 @@ def find_game_cfg(install_dir: Path) -> Path | None:
     return None
 
 
+def replay_api_enabled(text: str) -> bool:
+    """`EnableReplayApi=1` dans la section [General] de game.cfg. Une recherche de sous-chaîne
+    acceptait aussi `EnableReplayApi=10`, une ligne en commentaire ou une autre section."""
+    section = None
+    for line in text.splitlines():
+        stripped = line.strip()
+        if stripped.startswith("[") and stripped.endswith("]"):
+            section = stripped[1:-1].strip().lower()
+            continue
+        key, sep, value = stripped.partition("=")
+        if section == "general" and sep and key.strip().lower() == "enablereplayapi":
+            return value.strip() == "1"
+    return False
+
+
 def enable_replay_api(game_cfg: Path) -> bool:
     """Ajoute `EnableReplayApi=1` dans [General]. Renvoie False si c'était déjà le cas.
     Une copie de sauvegarde `game.cfg.bak` est écrite avant toute modification."""
