@@ -270,7 +270,10 @@ def rewrite(reference: str, provider: Provider | None) -> Rewrite:
     passe pas les vérifications."""
     if provider is None:
         return Rewrite(reference, False)
-    user = f"Compte rendu factuel :\n<compte_rendu>\n{reference}\n</compte_rendu>"
+    # « </ » coupé : un texte des données (nom de joueur, note) ne peut pas fermer la balise
+    # et passer pour une consigne, comme dans ia/consignes.py.
+    tagged = reference.replace("</", "< /")
+    user = f"Compte rendu factuel :\n<compte_rendu>\n{tagged}\n</compte_rendu>"
     try:
         answer = provider.complete(SYSTEM_PROMPT, user)
     except LLMError as exc:
