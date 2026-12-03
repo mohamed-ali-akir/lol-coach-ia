@@ -20,7 +20,13 @@ from sqlalchemy import Engine, select
 
 from lolcoach import db
 from lolcoach.analyse.diagnostic import Diagnostic
-from lolcoach.analyse.metrics import METRICS_BY_KEY, ROLES, Metric, player_games_since
+from lolcoach.analyse.metrics import (
+    METRICS_BY_KEY,
+    ROLES,
+    GameMetrics,
+    Metric,
+    player_games_since,
+)
 
 ACTIVE, REACHED, MISSED, DROPPED = "actif", "atteint", "manque", "abandonne"
 MAX_ACTIVE = 3
@@ -152,7 +158,10 @@ def evaluate_goals(engine: Engine, puuid: str, include_closed: bool = False,
         rows = [dict(row) for row in conn.execute(query).mappings()]
     if not rows:
         return []
-    games = None
+    # Parties lues depuis la création de chaque objectif (et non du plus ancien) : un vieil
+    # objectif resté ouvert (poste jamais rejoué) limitait la lecture aux HISTORY_GAMES
+    # parties qui le suivent, et un objectif plus récent ne voyait plus aucune partie.
+    games_since: dict[int, list[GameMetrics]] = {}
     progress = []
     for row in rows:
         metric = METRICS_BY_KEY.get(row["metric"])
@@ -160,10 +169,11 @@ def evaluate_goals(engine: Engine, puuid: str, include_closed: bool = False,
             continue  # statistique retirée depuis : l'objectif n'est plus mesurable
         current, played = row["final_value"], row["window_games"]
         if row["status"] == ACTIVE:
-            if games is None:
-                # Seules les parties jouées depuis le plus ancien objectif en cours sont lues.
-                oldest = min(r["created_at"] for r in rows if r["status"] == ACTIVE)
-                games = player_games_since(engine, puuid, oldest * 1000, HISTORY_GAMES)
+            created = row["created_at"]
+            if created not in games_since:
+                games_since[created] = player_games_since(engine, puuid, created * 1000,
+                                                          HISTORY_GAMES)
+            games = games_since[created]
             values: list[float] = []
             for game in games:
                 value = game.values.get(metric.key)
