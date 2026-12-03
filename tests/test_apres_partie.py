@@ -149,6 +149,52 @@ def test_wait_for_match():
     assert apres_partie.match_id_for("euw1", 7123) == "EUW1_7123"
 
 
+def test_badly_typed_vision_answer_keeps_the_others(tmp_path):
+    """{"moments": 1} levait une TypeError qui arrêtait la surveillance."""
+    answers = iter([{"moments": 1}, {"moments": [], "propositions": True}, ["pas", "un objet"]])
+
+    class Odd(FakeVision):
+        def look(self, prompt, images, schema):
+            self.calls.append(prompt)
+            return next(answers, None) or super().look(prompt, images, schema)
+
+    frame = tmp_path / "a.png"
+    frame.write_bytes(b"png")
+    captures = [Capture(Moment(60_000 * i, f"mort {i}"), tmp_path, [frame]) for i in range(1, 5)]
+    payload = apres_partie.look_at_captures(Odd(), captures, "Belveth", "JUNGLE", {})
+    assert len(payload["echecs"]) == 3 and len(payload["moments"]) == 1
+
+
+def test_watcher_retries_until_the_game_id_is_ready():
+    """En PreEndOfGame, le numéro de partie n'est souvent pas encore là : la partie doit
+    être analysée au passage suivant, pas oubliée."""
+    phases = iter(["InProgress", "PreEndOfGame", "EndOfGame", "EndOfGame"])
+    game_ids = iter([None, 777, 777])
+    ended = []
+
+    class Client:
+        def __init__(self, lockfile):
+            pass
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *exc):
+            pass
+
+        def gameflow_phase(self):
+            return next(phases)
+
+        def end_of_game_game_id(self):
+            return next(game_ids)
+
+    watcher = apres_partie.Watcher(ended.append, sleep=lambda s: None,
+                                   lockfile_reader=lambda: Lockfile(1, 2, "pw", "https"),
+                                   client_factory=Client)
+    watcher.run(iterations=4)
+    assert ended == [777]
+
+
 def test_watcher_triggers_once_per_game():
     phases = iter(["InProgress", "EndOfGame", "EndOfGame", "None", "PreEndOfGame"])
     ended = []
