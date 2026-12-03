@@ -140,6 +140,10 @@ def main(argv: list[str] | None = None) -> None:
             )
         print("ATTENTION : le serveur écoute hors de ce PC, sans HTTPS. Place-le derrière un "
               "proxy HTTPS, sinon le jeton circule en clair.", file=sys.stderr)
+    if token and len(token) < 16:
+        # create_app le refusait aussi, mais par une trace Python au démarrage.
+        sys.exit("Refus de démarrer : LOLCOACH_API_TOKEN doit faire au moins 16 caractères "
+                 "(ou laisse-le vide pour qu'un jeton soit créé).")
     if not token:
         token_file = Path(os.environ.get("LOLCOACH_API_TOKEN_FILE", DEFAULT_TOKEN_FILE))
         token = load_or_create_token(token_file)
