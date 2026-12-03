@@ -169,8 +169,9 @@ class Benchmarks:
             for key, group in data["groups"].items():
                 metrics = {str(m): [float(v) for v in grid]
                            for m, grid in group["metrics"].items() if m in METRICS_BY_KEY}
+                # Infinity passe le contrôle d'ordre et faussait ensuite les percentiles.
                 if any(len(grid) != len(QUANTILES) or sorted(grid) != grid
-                       for grid in metrics.values()):
+                       or not np.isfinite(grid).all() for grid in metrics.values()):
                     raise ValueError(f"repère incohérent : {key}")
                 means = {str(m): float(v) for m, v in (group.get("means") or {}).items()
                          if m in metrics and np.isfinite(float(v))}
