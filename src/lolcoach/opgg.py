@@ -379,7 +379,10 @@ def champion_build(champion: str, role: str, *, fetch: Fetch | None = None,
         if parsed is None:
             raise OpggError("format de réponse d'OP.GG inattendu")
         build = build_from_parsed(parsed)
-        build["recupere_le"] = datetime.fromtimestamp(moment, UTC).strftime("%d/%m/%Y")
+        # À l'heure du PC, comme la date des parties : en UTC, un build récupéré à 0 h 30 à
+        # Paris était daté de la veille.
+        build["recupere_le"] = (datetime.fromtimestamp(moment, UTC).astimezone()
+                                .strftime("%d/%m/%Y"))
         _write_cache(path, build, moment)
         return build, None
     except OpggError as exc:

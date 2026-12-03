@@ -75,6 +75,18 @@ def test_success_reads_build_and_sends_only_champion_and_role(tmp_path):
     assert "patch 26.23" in lines[0] and any("Tueur de krakens" in li for li in lines)
 
 
+def test_retrieval_date_is_local_like_game_dates(tmp_path):
+    """23 h 30 UTC : déjà le lendemain à Paris. La date suit l'heure du PC, comme celle des
+    parties (la CI Linux est en UTC : l'écart ne se voit que sur un PC à l'heure de Paris)."""
+    from datetime import UTC, datetime
+
+    from lolcoach.analyse.report import game_date
+
+    moment = datetime(2026, 12, 1, 23, 30, tzinfo=UTC).timestamp()
+    build, _ = call(FakeFetch(answer()), tmp_path, now=moment)
+    assert build["recupere_le"] == game_date(int(moment * 1000))
+
+
 def test_cache_used_for_24_hours(tmp_path):
     fetch = FakeFetch(answer(), answer())
     call(fetch, tmp_path)
