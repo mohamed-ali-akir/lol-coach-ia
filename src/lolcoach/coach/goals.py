@@ -184,11 +184,16 @@ def evaluate_goals(engine: Engine, puuid: str, include_closed: bool = False,
             played = len(values)
             current = sum(values) / played if played else None
             if played >= row["window_games"] and current is not None:
-                row["status"] = REACHED if _meets(metric, current, row["target"]) else MISSED
+                status = REACHED if _meets(metric, current, row["target"]) else MISSED
                 with engine.begin() as conn:
-                    conn.execute(db.goals.update().where(db.goals.c.id == row["id"]).values(
-                        status=row["status"], final_value=current,
-                        closed_at=int(time.time()) if now is None else now))
+                    # Seulement s'il est encore en cours : abandonné entre la lecture et ici
+                    # (DELETE de l'API pendant un GET), il passait « atteint » ou « manqué ».
+                    closed = conn.execute(db.goals.update().where(
+                        db.goals.c.id == row["id"], db.goals.c.status == ACTIVE).values(
+                        status=status, final_value=current,
+                        closed_at=int(time.time()) if now is None else now)).rowcount
+                    row["status"] = status if closed else conn.execute(
+                        select(db.goals.c.status).where(db.goals.c.id == row["id"])).scalar()
         elif not include_closed:
             continue
         if row["status"] == DROPPED:
