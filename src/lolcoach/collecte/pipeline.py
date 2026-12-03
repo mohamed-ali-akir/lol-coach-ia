@@ -370,9 +370,10 @@ def collect_matches(
             match_ids = []
         except RiotAuthError:
             raise
-        except RiotRefused as exc:
-            # Refus définitif pour ce joueur (identifiant d'une autre clé, par exemple) :
-            # on le marque traité, sinon il bloquerait la file à chaque collecte.
+        except (RiotRefused, ValueError) as exc:
+            # Refus définitif pour ce joueur (identifiant d'une autre clé, ou puuid invalide
+            # comme « BOT », entré par la boule de neige) : on le marque traité, sinon il
+            # bloquerait la file à chaque collecte.
             log.warning("Joueur refusé par Riot, ignoré : %s", exc)
             stats.errors += 1
             with engine.begin() as conn:
