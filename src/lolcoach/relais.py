@@ -355,7 +355,10 @@ def pending(git: Git, state: State) -> list[tuple[Request, bytes]]:
                 _log(f"{branch} lue par le cloud : supprimée.")
                 continue
         except RelayError as exc:
-            _log(f"{branch} : suppression impossible ({exc})")
+            # Sans `continue`, la branche était notée « examinée » juste après et sa
+            # suppression n'était plus jamais retentée.
+            _log(f"{branch} : suppression impossible ({exc}), nouvel essai au prochain passage")
+            continue
         if (answered and answered.get("id_demande") == request.request_id) \
                 or state.requests.get(request.request_id, {}).get("etat") == "fait":
             state.mark(f"branche:{branch}", sha=remote_sha)
