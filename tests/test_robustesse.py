@@ -14,7 +14,7 @@ import httpx
 import pytest
 from conftest import make_match, simulated
 from sqlalchemy import func, make_url, select
-from sqlalchemy.exc import OperationalError
+from sqlalchemy.exc import IntegrityError, OperationalError
 from test_pipeline import FakeRiot
 
 from lolcoach import db, safe_console_output
@@ -138,6 +138,25 @@ def test_same_match_stored_concurrently(engine):
                 range(12)))
         assert results.count(pipeline.SAVED) == 1 and results.count(pipeline.KNOWN) == 11
     assert count(engine, db.matches) == rounds and count(engine, db.participants) == 10 * rounds
+
+
+def test_player_added_concurrently_does_not_lose_the_match(engine, monkeypatch):
+    """Un joueur ajouté au même instant par une autre collecte levait IntegrityError : toute
+    la transaction était annulée et la partie, perdue, était comptée « déjà connue »."""
+    match, timeline = simulated()
+    real_add, calls = db.add_player, []
+
+    def racing_add(conn, puuid, tier, division):
+        calls.append(puuid)
+        if len(calls) == 3:  # ce que la base répond quand l'autre collecte gagne la course
+            raise IntegrityError("INSERT INTO players …", {}, Exception(1062, "Duplicate"))
+        return real_add(conn, puuid, tier, division)
+
+    monkeypatch.setattr(db, "add_player", racing_add)
+    result, new_players, _ = pipeline.store_match(engine, match, timeline, "GOLD",
+                                                  snowball=True)
+    assert result == pipeline.SAVED and new_players == 10
+    assert count(engine, db.matches) == 1 and count(engine, db.players) == 10
 
 
 def conflict(code, message):

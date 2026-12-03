@@ -119,8 +119,13 @@ def _save(engine: Engine, prepared: _Prepared, tier: str | None, snowball: bool,
                 db.remove_pending(conn, prepared.match_row["match_id"])
             return SAVED, new_players, has_timeline
         except IntegrityError:
-            # Une autre collecte (ou l'API) a enregistré la même partie au même instant.
-            return KNOWN, 0, has_timeline
+            # Une autre collecte (ou l'API) a enregistré la même partie au même instant… ou
+            # seulement un des joueurs (boule de neige) : la partie, annulée avec la
+            # transaction, n'est alors pas en base et l'enregistrement est refait.
+            with engine.connect() as conn:
+                known = db.has_match(conn, prepared.match_row["match_id"])
+            if known or attempt == SAVE_ATTEMPTS:
+                return KNOWN, 0, has_timeline
         except DBAPIError as exc:
             # Conflit passager avec une autre écriture (interblocage, ligne modifiée entre-temps) :
             # la transaction a été annulée en entier, on la refait après une courte attente.
