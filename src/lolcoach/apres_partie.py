@@ -242,7 +242,7 @@ def after_game(coach: Coach, puuid: str, match_id: str, options: Options,
     context = coaching_context(coach, puuid, match_id, computed)
     report = computed.report
 
-    if options.replay and report is not None and report.has_timeline:
+    if options.replay and report.has_timeline:
         try:
             if lcu is None or options.game_id is None:
                 raise LcuError("client League of Legends ou identifiant de partie absent")
@@ -268,7 +268,7 @@ def after_game(coach: Coach, puuid: str, match_id: str, options: Options,
             result.warnings.append(f"replay non analysé : {exc}")
 
     text = str(context.get("rapport_factuel", ""))
-    if writer is not None and report is not None:
+    if writer is not None:
         try:
             written, suspicious = write_report(writer, context)
             text, result.author = written, writer.name

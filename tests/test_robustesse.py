@@ -461,3 +461,19 @@ def test_demo_commands_fit_the_shell(tmp_path):
     assert windows[0] == (f'$env:DATABASE_URL = "sqlite:///{database}"; '
                           f'$env:LOLCOACH_MODELS_DIR = "{models}"')
     assert all(line.startswith("lolcoach-coach ") for line in windows[1:])
+
+
+def test_no_assert_in_application_code():
+    """`python -O` retire les assert : un contrôle qui en dépend disparaît en production
+    (l'API renvoyait alors une trace au lieu d'un refus)."""
+    import ast
+    from pathlib import Path
+
+    import lolcoach
+
+    found = []
+    for path in Path(lolcoach.__file__).parent.rglob("*.py"):
+        tree = ast.parse(path.read_text(encoding="utf-8"))
+        found += [f"{path.name}:{node.lineno}" for node in ast.walk(tree)
+                  if isinstance(node, ast.Assert)]
+    assert found == []
