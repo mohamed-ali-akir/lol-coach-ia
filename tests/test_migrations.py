@@ -92,6 +92,28 @@ def test_failed_migration_leaves_database_untouched(tmp_path, monkeypatch):
     db.migrate(engine)  # et la migration repasse ensuite normalement
 
 
+def test_timeline_absences_go_down_and_up(engine):
+    """Révision 0007 dans les deux sens, données gardées, sur SQLite et, en CI, sur MariaDB."""
+    from conftest import make_match
+
+    from lolcoach.collecte import pipeline
+
+    pipeline.store_match(engine, make_match("EUW1_7"), None, "GOLD")
+    with engine.begin() as conn:
+        conn.execute(sa.update(db.matches).values(timeline_absences=2))
+    db.downgrade(engine, "0006")
+    with engine.connect() as conn:
+        columns = {c["name"] for c in sa.inspect(conn).get_columns("matches")}
+        assert "timeline_absences" not in columns
+        assert conn.exec_driver_sql("SELECT COUNT(*) FROM participants").scalar() == 10
+    db.migrate(engine)
+    with engine.connect() as conn:
+        assert conn.execute(sa.select(db.matches.c.timeline_absences)).scalar_one() == 0
+        assert db.matches_without_timeline(conn, 10) == [("EUW1_7", "GOLD")]
+        context = MigrationContext.configure(conn, opts={"render_as_batch": True})
+        assert compare_metadata(context, db.metadata) == []
+
+
 SEARCH_INDEXES = {
     "players": {"ix_players_tier", "ix_players_last_fetched_at"},
     "matches": {"ix_matches_queue_id", "ix_matches_has_timeline_creation"},

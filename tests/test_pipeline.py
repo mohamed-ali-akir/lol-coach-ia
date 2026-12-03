@@ -186,6 +186,41 @@ def test_backfill_replaces_match_without_timeline(engine):
     assert row["duration_s"] == match["info"]["gameDuration"]
 
 
+def test_timelines_riot_never_has_are_no_longer_asked_for(engine):
+    """Une timeline toujours en 404 était redemandée à chaque passage : avec `limit`, ces
+    parties prenaient toutes les places et les plus anciennes n'étaient jamais complétées."""
+    old, recent = make_match("EUW1_1"), make_match("EUW1_2")
+    recent["info"]["gameCreation"] = old["info"]["gameCreation"] + 3_600_000
+    riot = FakeRiot(matches={"EUW1_1": old, "EUW1_2": recent})
+    for match_id in ("EUW1_1", "EUW1_2"):
+        pipeline.store_match(engine, riot.matches[match_id], None, "GOLD")  # sans timeline
+    for _ in range(db.MAX_TIMELINE_ABSENCES):
+        assert pipeline.backfill_timelines(riot, engine, limit=1).saved == 1
+        assert riot.match_calls[-1] == "EUW1_2"  # la plus récente, encore en 404
+    riot.match_calls.clear()
+    pipeline.backfill_timelines(riot, engine, limit=1)
+    assert riot.match_calls == ["EUW1_1"]  # enfin le tour de l'ancienne
+    with engine.connect() as conn:
+        absences = dict(conn.execute(select(db.matches.c.match_id,
+                                            db.matches.c.timeline_absences)).all())
+        assert db.matches_without_timeline(conn, 10) == [("EUW1_1", "GOLD")]
+    assert absences == {"EUW1_1": 1, "EUW1_2": db.MAX_TIMELINE_ABSENCES}
+
+
+def test_a_timeline_found_resets_the_absences(engine):
+    riot = riot_with_simulated(1)
+    timeline = riot.timelines.pop("SIM1_1")
+    with engine.begin() as conn:
+        db.add_player(conn, "p1", "GOLD", "I")
+    riot.matches_by_player = {"p1": ["SIM1_1"]}
+    pipeline.collect_matches(riot, engine)
+    riot.timelines["SIM1_1"] = timeline
+    assert pipeline.backfill_timelines(riot, engine).saved == 1
+    with engine.connect() as conn:
+        row = conn.execute(select(db.matches)).mappings().one()
+    assert row["has_timeline"] is True and row["timeline_absences"] == 0
+
+
 def test_backfill_stops_when_riot_keeps_failing(engine):
     ids = [f"EUW1_{i}" for i in range(1, 11)]
     for match_id in ids:  # 10 parties enregistrées sans timeline

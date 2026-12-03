@@ -84,7 +84,7 @@ Avec une clé de développement (100 requêtes toutes les 2 minutes, 2 requêtes
 
 Pour construire la base de ton rang : `lolcoach-collecte classement PLATINUM II`, puis `lolcoach-collecte parties --rang PLATINUM --joueurs 30`.
 
-Autres commandes de collecte : `completer` (timelines manquantes), `reimporter` (reconstruit la base depuis l'archive, sans contacter Riot), `parties --rafraichir-apres 24` (reprend les joueurs déjà vus).
+Autres commandes de collecte : `completer` (timelines manquantes ; une timeline que Riot dit absente 3 fois n'est plus redemandée), `reimporter` (reconstruit la base depuis l'archive, sans contacter Riot), `parties --rafraichir-apres 24` (reprend les joueurs déjà vus).
 
 ## Le coach IA : Claude, Gemini, replay automatique
 

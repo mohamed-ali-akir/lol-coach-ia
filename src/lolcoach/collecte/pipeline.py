@@ -163,14 +163,16 @@ def fetch_and_store(
         match_dto = client.match(match_id)
     except RiotNotFound:
         return REJECTED, 0, False
+    missing = False
     try:
         timeline_dto = client.timeline(match_id)
     except RiotNotFound:
-        timeline_dto = None
+        timeline_dto, missing = None, True
 
     prepared = _prepare(match_dto, timeline_dto, tier)
     if prepared is None:
         return REJECTED, 0, False
+    prepared.match_row["timeline_missing"] = missing  # compté par db.save_match
     if archive is not None:
         # Archive d'abord, base ensuite (voir en tête de fichier).
         patch = prepared.match_row["patch"]
