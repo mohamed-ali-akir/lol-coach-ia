@@ -79,6 +79,29 @@ def test_replay_download_then_ready():
         "componentType": lcu_module.REPLAY_COMPONENT}
 
 
+def test_failed_replay_download_is_requested_again():
+    """Après un téléchargement raté (« retryDownload »), rien n'était relancé : l'analyse
+    attendait 5 minutes puis abandonnait."""
+    states = iter(["download", "downloading", "retryDownload", "retryDownload",
+                   "downloading", "watch"])
+    seen = []
+    client = lcu_with({("GET", "/lol-replays/v1/metadata/42"): lambda: {"state": next(states)},
+                       ("POST", "/lol-replays/v1/rofls/42/download/graceful"): {}}, seen)
+    assert client.wait_replay_ready(42, sleep=lambda s: None)
+    assert len([s for s in seen if s[0] == "POST"]) == 2
+
+
+def test_replay_download_requests_are_bounded():
+    flip = iter(["retryDownload", "downloading"] * 50)
+    seen = []
+    client = lcu_with({("GET", "/lol-replays/v1/metadata/42"): lambda: {"state": next(flip)},
+                       ("POST", "/lol-replays/v1/rofls/42/download/graceful"): {}}, seen)
+    ticks = iter(range(0, 1000, 3))
+    assert not client.wait_replay_ready(42, timeout_s=200, sleep=lambda s: None,
+                                        clock=lambda: next(ticks))
+    assert len([s for s in seen if s[0] == "POST"]) == lcu_module.MAX_DOWNLOAD_REQUESTS
+
+
 def test_replay_expired():
     client = lcu_with({("GET", "/lol-replays/v1/metadata/42"): {"state": "incompatible"}})
     with pytest.raises(LcuError, match="patch"):
