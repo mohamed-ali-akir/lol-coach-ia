@@ -245,7 +245,9 @@ def record_ai_analysis(engine: Engine, puuid: str, match_id: str, source: str,
                 # s'arrêtait) ; un texte était lu lettre par lettre.
                 record.ignored.append("« erreurs » d'un moment qui n'est pas une liste")
                 raw_errors = []
-            errors = [e for e in map(parse_error, raw_errors) if e]
+            # Bornée avant lecture : 100 000 éléments invalides étaient tous examinés (parse_error
+            # rend None, la borne MAX_AI_ERRORS ne jouait jamais) et tous notés dans `ignored`.
+            errors = [e for e in map(parse_error, raw_errors[:MAX_AI_ERRORS]) if e]
             summary = str(moment.get("resume") or "")[:150]
             situation_id = _inserted_id(conn.execute(sit.insert().values(
                 match_id=match_id, puuid=puuid, type=KEY_MOMENT, ts_ms=ts,
@@ -262,7 +264,7 @@ def record_ai_analysis(engine: Engine, puuid: str, match_id: str, source: str,
                     code=error["code"], confidence=error["confidence"],
                     evidence=error["evidence"]))
                 accepted += 1
-        for error in filter(None, map(parse_error, loose)):
+        for error in filter(None, map(parse_error, loose[:MAX_AI_ERRORS])):
             if accepted >= MAX_AI_ERRORS:
                 record.ignored.append("trop d'erreurs dans une seule analyse")
                 break

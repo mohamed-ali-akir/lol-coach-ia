@@ -163,6 +163,10 @@ def test_ai_analysis_is_validated(engine):
     odd = store.record_ai_analysis(engine, "p2", "EUW1_1", "gemini", {"moments": [
         {"minute": "3:00", "erreurs": 5}, {"minute": "4:00", "erreurs": "MORT_ISOLEE"}]})
     assert (odd.errors, odd.situations, len(odd.ignored)) == (0, 2, 2)
+    # Listes énormes d'éléments invalides : bornées avant lecture, pas notées une à une.
+    flood = store.record_ai_analysis(engine, "p2", "EUW1_1", "gemini", {
+        "moments": [{"minute": "3:00", "erreurs": ["x"] * 100_000}], "erreurs": [1] * 100_000})
+    assert len(flood.ignored) <= 2 * store.MAX_AI_ERRORS
 
 
 def test_ai_proposals_can_be_accepted_or_refused(engine, monkeypatch, capsys, tmp_path):
