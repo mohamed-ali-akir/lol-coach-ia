@@ -106,6 +106,11 @@ def extract_json(text: str) -> dict[str, Any]:
                 continue
         if not isinstance(candidate, dict):
             continue
+        if candidate.get("is_error") is True or str(candidate.get("status", "")).upper() == "ERROR":
+            # Enveloppe d'erreur dont le texte contient un objet JSON (« 429: {"error": …} ») :
+            # déballée d'abord, elle passait pour une analyse valide.
+            raise AIError("l'IA a renvoyé une erreur : "
+                          f"{str(candidate.get('result') or candidate.get('error') or '')[:200]}")
         inner = _envelope_payload(candidate)
         if inner is not None:
             return inner
