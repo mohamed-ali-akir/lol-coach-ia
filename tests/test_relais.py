@@ -277,6 +277,13 @@ def test_cloud_cannot_delete_so_it_marks_and_the_pc_cleans_up(repos, monkeypatch
     assert relais.read_answers(cloud, folder=tmp / "fiches") == []
     assert len(load_cards(tmp / "fiches")[0]) == 1
 
+    # Le PC non plus n'y arrive pas une première fois (coupure réseau) : la branche ne doit
+    # pas être notée « examinée », sinon elle n'était plus jamais supprimée.
+    real_delete = pc.delete
+    monkeypatch.setattr(pc, "delete", refused)
+    ask = FakeAsker()
+    assert relais.process_one(pc, state, ask) is None and ask.calls == []
+    monkeypatch.setattr(pc, "delete", real_delete)
     assert relais.process_one(pc, state, FakeAsker()) is None
     assert cloud.heads() == {}  # supprimée par le PC
 
