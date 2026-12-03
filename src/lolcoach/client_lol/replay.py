@@ -158,8 +158,12 @@ class ReplayClient:
         last_error: ReplayError | None = None
         while self._clock() < deadline:
             try:
-                length = float(self.playback().get("length") or 0)
-                if length > 0:
+                raw = self.playback().get("length")
+                # Une durée mal typée ([] ou "inf") levait TypeError, que la surveillance
+                # n'attend pas, ou passait le test « > 0 » : elle est traitée comme absente.
+                length = float(raw) if isinstance(raw, int | float) and not isinstance(
+                    raw, bool) else 0.0
+                if 0 < length < 24 * 3600:
                     return length
             except ReplayError as exc:
                 last_error = exc
@@ -197,5 +201,7 @@ def thin_frames(frames: list[Path], keep: int) -> list[Path]:
     """Garde `keep` images régulièrement espacées (la dernière toujours)."""
     if len(frames) <= keep:
         return frames
+    if keep <= 1:  # une seule image : la dernière (le calcul du pas divisait par zéro)
+        return frames[-1:] if keep == 1 else []
     step = (len(frames) - 1) / (keep - 1)
     return [frames[round(i * step)] for i in range(keep)]
