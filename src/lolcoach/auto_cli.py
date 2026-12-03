@@ -28,7 +28,13 @@ from lolcoach import apres_partie, safe_console_output
 from lolcoach.analyse.report import ReportError
 from lolcoach.archive import RawArchive
 from lolcoach.client_lol.lcu import LcuClient, LcuError, install_dirs, read_lockfile
-from lolcoach.client_lol.replay import ReplayClient, ReplayError, enable_replay_api, find_game_cfg
+from lolcoach.client_lol.replay import (
+    ReplayClient,
+    ReplayError,
+    enable_replay_api,
+    find_game_cfg,
+    replay_api_enabled,
+)
 from lolcoach.coach.service import Coach
 from lolcoach.collecte import pipeline
 from lolcoach.config import Config, ConfigError, load_config, models_dir
@@ -104,8 +110,7 @@ def _check() -> bool:
         print("✗ game.cfg introuvable : impossible de vérifier la Replay API")
         ok = False
     else:
-        enabled = "enablereplayapi=1" in cfg.read_text(
-            encoding="utf-8-sig", errors="replace").lower().replace(" ", "")
+        enabled = replay_api_enabled(cfg.read_text(encoding="utf-8-sig", errors="replace"))
         print(("✓" if enabled else "✗") + f" Replay API {'activée' if enabled else 'désactivée'}"
               f" dans {cfg}" + ("" if enabled else " (lolcoach-auto activer-replay-api)"))
         ok = ok and enabled

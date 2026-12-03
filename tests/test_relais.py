@@ -298,6 +298,33 @@ def test_same_cards_are_never_written_twice(repos):
     assert len(load_cards(tmp / "fiches")[0]) == 1
 
 
+def test_git_never_sees_the_project_keys(repos, monkeypatch):
+    """Vrai git : ses crochets et assistants d'identification ne reçoivent ni la clé Riot ni
+    ANTHROPIC_API_KEY (valeurs factices ; seuls les noms sont comparés)."""
+    from lolcoach.ia.fournisseurs import SECRET_ENV_VARS
+
+    _cloud, pc, _tmp = repos
+    for name in SECRET_ENV_VARS:
+        monkeypatch.setenv(name, "secret-de-test")
+    seen = {line.partition("=")[0].upper()
+            for line in pc.run("-c", "alias.voir-env=!env", "voir-env").splitlines()}
+    assert "PATH" in seen and "GIT_AUTHOR_NAME" in seen
+    assert not seen & SECRET_ENV_VARS
+    envs = []
+    real_run = subprocess.run
+
+    def spy(args, **kwargs):
+        envs.append(kwargs.get("env"))
+        return real_run(args, **kwargs)
+
+    monkeypatch.setattr(relais.subprocess, "run", spy)
+    blob = pc.run("hash-object", "-w", "--stdin", data=b"{}").strip()
+    tree = pc.run("mktree", data=f"100644 blob {blob}\tdemande.json\n".encode()).strip()
+    assert pc.read(tree, "demande.json", 100) == b"{}"
+    assert envs and all(env is not None and not {k.upper() for k in env} & SECRET_ENV_VARS
+                        for env in envs)
+
+
 def test_git_read_failure_is_a_relay_error(tmp_path, monkeypatch):
     # Un git bloqué pendant la lecture ne doit pas arrêter la surveillance (qui n'attrape que
     # RelayError).

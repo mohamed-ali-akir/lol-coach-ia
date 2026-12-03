@@ -55,6 +55,8 @@ metadata = MetaData(naming_convention=NAMING_CONVENTION)
 
 MIGRATIONS_DIR = Path(__file__).parent / "migrations"
 FIRST_REVISION = "0001"
+# Une timeline encore absente (404) après autant de demandes ne sera jamais publiée par Riot.
+MAX_TIMELINE_ABSENCES = 3
 
 # Types d'événements conservés depuis la timeline.
 EVENT_KILL = "KILL"
@@ -87,6 +89,9 @@ matches = Table(
     # Rang approximatif de la partie : celui du joueur par lequel on l'a trouvée.
     Column("tier", String(16), nullable=True, index=True),
     Column("has_timeline", Boolean, nullable=False, server_default=false()),
+    # Nombre de fois où Riot a répondu 404 pour la timeline (révision 0007) : au-delà de
+    # MAX_TIMELINE_ABSENCES, le complément des timelines ne la redemande plus.
+    Column("timeline_absences", SmallInteger, nullable=False, server_default="0"),
     # Parties sans timeline, des plus récentes aux plus anciennes (collecte).
     Index("ix_matches_has_timeline_creation", "has_timeline", "game_creation"),
 )
@@ -466,14 +471,20 @@ def save_match(
     """Enregistre une partie, ses 10 joueurs et, si fournie, sa timeline.
 
     Renvoie False si la partie existait déjà (sauf avec `replace`, qui la réécrit).
+    `match_row["timeline_missing"]` vrai : Riot a répondu 404 pour la timeline, compté dans
+    `timeline_absences` (le compte d'avant est gardé quand la partie est réécrite).
     """
     match_id = match_row["match_id"]
-    if has_match(conn, match_id):
+    absences = conn.execute(select(matches.c.timeline_absences)
+                            .where(matches.c.match_id == match_id)).scalar_one_or_none()
+    if absences is not None:
         if not replace:
             return False
         delete_match(conn, match_id)
     row = dict(match_row)
+    missing = bool(row.pop("timeline_missing", False))
     row["has_timeline"] = bool(frame_rows)
+    row["timeline_absences"] = 0 if frame_rows else (absences or 0) + missing
     conn.execute(matches.insert(), [row])
     conn.execute(participants.insert(), participant_rows)
     if frame_rows:
@@ -526,7 +537,10 @@ def remove_pending(conn: Connection, match_id: str) -> None:
 def matches_without_timeline(conn: Connection, limit: int) -> list[tuple[str, str | None]]:
     query = (
         select(matches.c.match_id, matches.c.tier)
-        .where(matches.c.has_timeline.is_(False))
+        # Les timelines que Riot dit absentes trop souvent ne sont plus redemandées : elles
+        # gardaient leur place à chaque passage et cachaient les parties plus anciennes.
+        .where(matches.c.has_timeline.is_(False),
+               matches.c.timeline_absences < MAX_TIMELINE_ABSENCES)
         .order_by(matches.c.game_creation.desc())
         .limit(limit)
     )

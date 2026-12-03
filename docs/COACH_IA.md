@@ -112,16 +112,18 @@ Un replay ne se lit que sur le patch où la partie a été jouée : analyse tes 
   `LOLCOACH_REDACTEUR_MODEL`), clé `GEMINI_API_KEY`. Payant à l'usage, sans offre gratuite pour
   Argon d'après la documentation de Google.
 - `agy` : Gemini par la ligne de commande Google Antigravity (`agy -p`), avec ton compte : c'est
-  ton relais. La commande lancée est `agy -p <consigne> --output-format json`, avec `--json-schema
-  <fichier>` en plus pour la vision ; pour la changer (modèle, options de permission), définis `LOLCOACH_VISION_CMD`
-  ou `LOLCOACH_REDACTEUR_CMD`. En mode non interactif, `agy` refuse les outils non autorisés :
+  ton relais. La commande lancée est `agy --model <modèle> -p <consigne> --output-format json`,
+  avec `--json-schema <fichier>` en plus pour la vision. Modèle : `gemini-4-neon-high`, puis
+  `gemini-4-neon-medium` si le premier échoue (quota atteint) ; `LOLCOACH_VISION_MODEL` ou
+  `LOLCOACH_REDACTEUR_MODEL` imposent un seul modèle. Pour changer la commande (options de
+  permission), définis `LOLCOACH_VISION_CMD` ou `LOLCOACH_REDACTEUR_CMD` (jeton `{model}`). En mode non interactif, `agy` refuse les outils non autorisés :
   s'il ne lit pas les images, autorise la lecture de fichiers dans ses réglages.
 - `claude-code` : `claude -p … --tools Read --allowedTools Read --strict-mcp-config`, avec ton
   abonnement Claude : la lecture de fichiers est le seul outil disponible, sans serveur MCP.
 - `claude` : API Claude (`ANTHROPIC_API_KEY`), rédaction seulement.
 - `commande` : n'importe quel programme. Dans `LOLCOACH_VISION_CMD` / `LOLCOACH_REDACTEUR_CMD`,
   ces jetons sont remplacés : `{prompt}` (la consigne), `{prompt_file}`, `{schema_file}` (le
-  schéma JSON attendu), `{images}` (un argument par image), `{dossier}`. Rien ne passe par un
+  schéma JSON attendu), `{images}` (un argument par image), `{dossier}`, `{model}` (modèle d'agy, voir plus haut). Rien ne passe par un
   interpréteur de commandes ; une consigne de plus de 6 000 caractères est passée par fichier.
   Sous Windows, un chemin comme `C:\Outils\claude.exe` s'écrit tel quel (entre guillemets
   s'il contient une espace).

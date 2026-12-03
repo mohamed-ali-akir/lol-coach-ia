@@ -160,9 +160,15 @@ def test_benchmarks_json_round_trip_and_validation(demo, tmp_path):
     data = json.loads(path.read_text(encoding="utf-8"))
     key = next(iter(data["groups"]))
     metric = next(iter(data["groups"][key]["metrics"]))
+    grid = list(data["groups"][key]["metrics"][metric])
     data["groups"][key]["metrics"][metric][3] = 1e9  # quantiles non croissants
     path.write_text(json.dumps(data), encoding="utf-8")
     with pytest.raises(ArtifactError):
+        bm.Benchmarks.load(path)
+    # Croissants, mais infinis : json lit « Infinity » sans broncher.
+    data["groups"][key]["metrics"][metric] = grid[:-1] + [float("inf")]
+    path.write_text(json.dumps(data), encoding="utf-8")
+    with pytest.raises(ArtifactError, match="incohérent"):
         bm.Benchmarks.load(path)
 
 

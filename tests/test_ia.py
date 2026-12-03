@@ -251,3 +251,108 @@ def test_command_provider_uses_the_filtered_launcher(monkeypatch):
 def test_command_env_ignores_case():
     env = f.command_env({"anthropic_api_key": "x", "Riot_Api_Key": "y", "HOME": "/h"})
     assert env == {"HOME": "/h"}
+
+
+# Faux agy : note ses arguments, refuse `-m` comme le vrai, et répond « quota atteint »
+# (code 3, comme le vrai) pour les modèles listés dans FAUX_AGY_EN_429.
+FAUX_AGY = """
+import json, os, sys
+args = sys.argv[1:]
+with open(os.environ["FAUX_AGY_JOURNAL"], "a", encoding="utf-8") as journal:
+    journal.write(json.dumps({"args": args,
+                              "anthropic": "ANTHROPIC_API_KEY" in os.environ}) + "\\n")
+if "-m" in args or "--model" not in args or "-p" not in args:
+    print("flag provided but not defined: -m", file=sys.stderr)
+    sys.exit(2)
+model = args[args.index("--model") + 1]
+if model in os.environ.get("FAUX_AGY_EN_429", "").split(","):
+    print("RESOURCE_EXHAUSTED (code 429): Individual quota reached.", file=sys.stderr)
+    sys.exit(3)
+print(json.dumps({"result": json.dumps({"modele": model})}))
+"""
+
+
+@pytest.fixture
+def fake_agy(tmp_path, monkeypatch):
+    """Gabarits d'agy lancés pour de vrai, sur un faux binaire : jamais Gemini."""
+    script = tmp_path / "faux_agy.py"
+    script.write_text(FAUX_AGY, encoding="utf-8")
+    journal = tmp_path / "journal.jsonl"
+    monkeypatch.setenv("FAUX_AGY_JOURNAL", str(journal))
+    monkeypatch.setenv("ANTHROPIC_API_KEY", "factice")
+
+    def provider(kind, models=None):
+        template = f'"{sys.executable}" "{script}" ' + f.PRESETS["agy"][kind].removeprefix("agy ")
+        return f.CommandProvider(template, name="agy", models=models)
+
+    def calls():
+        lines = journal.read_text(encoding="utf-8").splitlines() if journal.exists() else []
+        return [json.loads(line) for line in lines]
+
+    return provider, calls
+
+
+def test_agy_presets_use_neon_high_with_the_long_model_option():
+    assert (f.AGY_MODEL, f.AGY_FALLBACK_MODEL) == ("gemini-4-neon-high", "gemini-4-neon-medium")
+    for template in f.PRESETS["agy"].values():
+        tokens = template.split()
+        assert tokens[:4] == ["agy", "--model", "{model}", "-p"] and "-m" not in tokens
+
+
+def test_agy_default_model_is_neon_high(fake_agy):
+    provider, calls = fake_agy
+    assert provider("redaction").write("Rédige") == '{"modele": "gemini-4-neon-high"}'
+    (call,) = calls()
+    assert call["args"][:3] == ["--model", "gemini-4-neon-high", "-p"]
+    assert call["anthropic"] is False
+
+
+def test_agy_falls_back_to_neon_medium(fake_agy, monkeypatch):
+    provider, calls = fake_agy
+    monkeypatch.setenv("FAUX_AGY_EN_429", "gemini-4-neon-high")
+    assert provider("vision").ask_json("Fiches", {"type": "object"}) == {
+        "modele": "gemini-4-neon-medium"}
+    assert [c["args"][1] for c in calls()] == ["gemini-4-neon-high", "gemini-4-neon-medium"]
+    assert not any(c["anthropic"] for c in calls())
+
+
+def test_agy_reports_the_last_failure(fake_agy, monkeypatch):
+    provider, calls = fake_agy
+    monkeypatch.setenv("FAUX_AGY_EN_429", "gemini-4-neon-high,gemini-4-neon-medium")
+    with pytest.raises(f.AIError, match="code 3.*429"):
+        provider("redaction").write("Rédige")
+    assert len(calls()) == 2
+
+
+def test_agy_chosen_model_is_the_only_one_tried(fake_agy, monkeypatch):
+    provider, calls = fake_agy
+    monkeypatch.setenv("FAUX_AGY_EN_429", "gemini-4-carbon-high")
+    with pytest.raises(f.AIError, match="code 3"):
+        provider("redaction", models=f.agy_models(" gemini-4-carbon-high ")).write("Rédige")
+    assert [c["args"][1] for c in calls()] == ["gemini-4-carbon-high"]
+
+
+def test_command_without_model_token_is_tried_once():
+    runner = FakeRunner(code=3)
+    with pytest.raises(f.AIError):
+        f.CommandProvider("claude -p {prompt}", runner=runner).write("bonjour")
+    assert len(runner.calls) == 1
+
+
+def test_every_agy_entry_point_gets_the_neon_models(monkeypatch):
+    from lolcoach import fiches_cli
+
+    monkeypatch.setattr(f.shutil, "which", lambda name: "/usr/bin/" + name)
+    for name in ("LOLCOACH_VISION_CMD", "LOLCOACH_REDACTEUR_CMD", "LOLCOACH_FICHES_CMD",
+                 "LOLCOACH_VISION_MODEL", "LOLCOACH_REDACTEUR_MODEL", "LOLCOACH_FICHES_MODEL"):
+        monkeypatch.delenv(name, raising=False)
+    monkeypatch.setenv("LOLCOACH_VISION", "agy")
+    monkeypatch.setenv("LOLCOACH_REDACTEUR", "agy")
+    monkeypatch.setenv("LOLCOACH_FICHES", "agy")
+    providers = [f.vision_from_env(), f.writer_from_env(), fiches_cli._cards_provider()]
+    for provider in providers:
+        assert isinstance(provider, f.CommandProvider)
+        assert provider.tokens[:3] == ["agy", "--model", "{model}"]
+        assert provider._models == ("gemini-4-neon-high", "gemini-4-neon-medium")
+    monkeypatch.setenv("LOLCOACH_FICHES_MODEL", "gemini-4-neon-low")
+    assert fiches_cli._cards_provider()._models == ("gemini-4-neon-low",)

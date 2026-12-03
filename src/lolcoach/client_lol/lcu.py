@@ -30,6 +30,7 @@ REPLAY_DOWNLOADABLE = frozenset({"download", "retryDownload"})
 REPLAY_UNAVAILABLE = frozenset({"incompatible", "missingOrExpired", "lost", "unsupported",
                                 "error"})
 REPLAY_COMPONENT = "replay-button_match-history"  # valeur que le client lui-même envoie
+MAX_DOWNLOAD_REQUESTS = 3
 
 DEFAULT_INSTALL_DIRS = {
     "Windows": [Path(r"C:\Riot Games\League of Legends")],
@@ -155,16 +156,20 @@ class LcuClient:
         sleep = sleep or time.sleep
         clock = clock or time.monotonic
         deadline = clock() + timeout_s
-        requested = False
+        # Un téléchargement raté revient à « retryDownload » : il est relancé (au plus
+        # MAX_DOWNLOAD_REQUESTS fois) au lieu d'attendre la fin du délai pour rien.
+        requests, previous = 0, None
         while clock() < deadline:
             state = self.replay_state(game_id)
             if state == REPLAY_READY:
                 return True
-            if state in REPLAY_DOWNLOADABLE and not requested:
-                self.download_replay(game_id)
-                requested = True
+            if state in REPLAY_DOWNLOADABLE:
+                if state != previous and requests < MAX_DOWNLOAD_REQUESTS:
+                    self.download_replay(game_id)
+                    requests += 1
             elif state in REPLAY_UNAVAILABLE:
                 raise LcuError(f"replay indisponible ({state}) : un replay ne se lit que "
                                "sur le patch où la partie a été jouée")
+            previous = state
             sleep(3.0)
         return False

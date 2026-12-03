@@ -46,6 +46,7 @@ from lolcoach.ia.fournisseurs import (
     AIError,
     CommandProvider,
     GeminiProvider,
+    agy_models,
     extract_json,
 )
 
@@ -115,7 +116,8 @@ def _cards_provider() -> GeminiProvider | CommandProvider:
         template = template or PRESETS["agy"]["vision"]
     if not template:
         raise AIError("LOLCOACH_FICHES_CMD est vide : décris la commande à lancer")
-    return CommandProvider(template, name=choice)
+    return CommandProvider(template, name=choice,
+                           models=agy_models(os.environ.get("LOLCOACH_FICHES_MODEL", "")))
 
 
 def canonical_url(video: str) -> str:
