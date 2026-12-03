@@ -132,7 +132,7 @@ def ask_for_cards(url: str, role: str) -> tuple[dict[str, Any], str]:
     if isinstance(provider, GeminiProvider):
         answer = provider.look_video(cards_prompt(role), canonical, CARDS_SCHEMA)
     else:
-        answer = extract_json(provider.write(cards_prompt(role, canonical)))
+        answer = provider.ask_json(cards_prompt(role, canonical), CARDS_SCHEMA)
     return answer, provider.name
 
 

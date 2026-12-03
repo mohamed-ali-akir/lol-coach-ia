@@ -141,6 +141,37 @@ def test_weak_jungle_stat_brings_jungle_cards():
     assert pick_cards(cards, report, error_themes=set(), limit=1)[0].id == "z-objectifs"
 
 
+def test_syncing_a_friend_does_not_make_him_the_default(engine, tmp_path, monkeypatch):
+    from types import SimpleNamespace
+
+    from lolcoach import riot
+    from lolcoach.collecte import pipeline
+
+    class FakeClient:
+        def __init__(self, *args):
+            pass
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *exc):
+            pass
+
+    synced = {"Ami#EUW": "puuid-ami", "moi#euw": "puuid-moi"}
+    monkeypatch.setattr(mcp_server, "load_config", lambda **k: SimpleNamespace(
+        archive_dir=None, riot_api_key="factice", platform="euw1", region="europe"))
+    monkeypatch.setattr(riot, "RiotClient", FakeClient)
+    monkeypatch.setattr(pipeline, "sync_player", lambda client, engine, archive, riot_id, n: (
+        synced[riot_id], SimpleNamespace(saved=0, already_known=0, without_timeline=0)))
+    coach = Coach(engine, tmp_path / "modeles")
+    monkeypatch.setattr(coach, "track", lambda *a, **k: 0)
+    tools = mcp_server.CoachTools(coach, None, "Moi#EUW")
+    tools.synchroniser("Ami#EUW")
+    assert tools._puuid is None  # l'ami n'est pas devenu le joueur par défaut
+    tools.synchroniser("moi#euw")  # le joueur par défaut, écrit autrement
+    assert tools._puuid == "puuid-moi"
+
+
 def test_sync_refuses_a_puuid_other_than_the_default(tools, monkeypatch):
     # Riot ne retrouve un joueur que par son Riot ID : un autre puuid ferait synchroniser le
     # joueur par défaut sans le dire. Refusé avant tout appel réseau.

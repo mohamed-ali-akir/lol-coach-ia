@@ -77,17 +77,21 @@ def test_a_refused_player_does_not_block_the_queue(engine):
         def match_ids(self, puuid, count=20, start_time=None):
             if puuid == "refuse":
                 raise RiotRefused("L'API Riot a refusé la requête (400).")
+            if puuid == "BOT":  # comme RiotClient.match_ids (validate_puuid)
+                raise ValueError("puuid invalide")
             if puuid == "panne":
                 raise RiotError("L'API Riot répond 503 malgré plusieurs tentatives.")
             return super().match_ids(puuid, count, start_time)
 
     riot = Riot({"ok": ["EUW1_1"]}, {"EUW1_1": make_match("EUW1_1")})
     with engine.begin() as conn:
-        for puuid in ("refuse", "panne", "ok"):
+        # « BOT » : identifiant d'un bot, entré par la boule de neige ; son ValueError
+        # arrêtait toute la collecte, à chaque lancement.
+        for puuid in ("refuse", "BOT", "panne", "ok"):
             db.add_player(conn, puuid, None, None)
 
     stats = pipeline.collect_matches(riot, engine)
-    assert stats.saved == 1 and stats.errors == 2  # le joueur suivant est bien traité
+    assert stats.saved == 1 and stats.errors == 3  # le joueur suivant est bien traité
     with engine.connect() as conn:
         waiting = [p[0] for p in db.players_to_fetch(conn, 10)]
     assert waiting == ["panne"]  # refus définitif : écarté ; panne passagère : reste en file
@@ -461,3 +465,29 @@ def test_demo_commands_fit_the_shell(tmp_path):
     assert windows[0] == (f'$env:DATABASE_URL = "sqlite:///{database}"; '
                           f'$env:LOLCOACH_MODELS_DIR = "{models}"')
     assert all(line.startswith("lolcoach-coach ") for line in windows[1:])
+
+
+def test_no_assert_in_application_code():
+    """`python -O` retire les assert : un contrôle qui en dépend disparaît en production
+    (l'API renvoyait alors une trace au lieu d'un refus)."""
+    import ast
+    from pathlib import Path
+
+    import lolcoach
+
+    found = []
+    for path in Path(lolcoach.__file__).parent.rglob("*.py"):
+        tree = ast.parse(path.read_text(encoding="utf-8"))
+        found += [f"{path.name}:{node.lineno}" for node in ast.walk(tree)
+                  if isinstance(node, ast.Assert)]
+    assert found == []
+
+
+def test_damaged_winprob_model_is_reported_missing(engine, tmp_path):
+    """Un victoire.json abîmé faisait planter le démarrage de l'API (models_status)."""
+    from lolcoach.coach.service import Coach
+
+    models = tmp_path / "modeles"
+    models.mkdir()
+    (models / "victoire.json").write_text("{abîmé", encoding="utf-8")
+    assert Coach(engine, models).models_status()["victoire"] is False

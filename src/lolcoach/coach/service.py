@@ -9,7 +9,7 @@ from __future__ import annotations
 import threading
 from collections import OrderedDict
 from collections.abc import Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Generic, TypeVar
 
@@ -77,12 +77,14 @@ class TextResult:
 
 @dataclass
 class ReportResult(TextResult):
-    report: MatchReport | None = None
+    # Obligatoire et nommé : placé après des champs par défaut, il était « | None = None »,
+    # et l'API s'en assurait par un assert, que `python -O` retire.
+    report: MatchReport = field(kw_only=True)
 
 
 @dataclass
 class DiagnosticResult(TextResult):
-    diagnostic: Diagnostic | None = None
+    diagnostic: Diagnostic = field(kw_only=True)
 
 
 class Coach:
@@ -115,7 +117,13 @@ class Coach:
         return self._references.get() if self._references.available() else None
 
     def models_status(self) -> dict[str, bool]:
-        return {"reperes": self._benchmarks.available(), "victoire": self.winprob() is not None,
+        # Un victoire.json abîmé levait ArtifactError : le serveur ne démarrait pas (trace
+        # Python) et /status répondait 503 au lieu de dire le modèle absent.
+        try:
+            winprob = self.winprob() is not None
+        except ArtifactError:
+            winprob = False
+        return {"reperes": self._benchmarks.available(), "victoire": winprob,
                 "references": self._references.available()}
 
     def _finish(self, text: str, use_llm: bool) -> tuple[str, bool, str | None, str | None]:
@@ -202,7 +210,7 @@ class Coach:
                    use_llm: bool = False) -> DiagnosticResult:
         diagnostic = self._diagnose(puuid, n_games, role)
         finished = self._finish(render_diagnostic(diagnostic), use_llm)
-        return DiagnosticResult(*finished, diagnostic)
+        return DiagnosticResult(*finished, diagnostic=diagnostic)
 
     def report(self, puuid: str, match_id: str | None = None, use_llm: bool = False
                ) -> ReportResult:
@@ -238,7 +246,7 @@ class Coach:
         goal_lines = goals_module.render_goals(self.goals(puuid))
         text = render_report(report, focus, goal_lines, progress_lines)
         finished = self._finish(text, use_llm)
-        return ReportResult(*finished, report)
+        return ReportResult(*finished, report=report)
 
     # --- suivi des erreurs ---
 

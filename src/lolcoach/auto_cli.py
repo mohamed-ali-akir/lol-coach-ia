@@ -98,13 +98,17 @@ def _check() -> bool:
             print(f"✗ Client LoL : {exc}")
             ok = False
     cfg = next((c for c in map(find_game_cfg, install_dirs()) if c is not None), None)
+    # Chaque « ✗ » fait échouer la vérification (code de sortie 1) : la Replay API absente
+    # rendait 0. errors="replace" : un game.cfg en cp1252 levait UnicodeDecodeError.
     if cfg is None:
         print("✗ game.cfg introuvable : impossible de vérifier la Replay API")
+        ok = False
     else:
-        enabled = "enablereplayapi=1" in cfg.read_text(encoding="utf-8-sig").lower().replace(
-            " ", "")
+        enabled = "enablereplayapi=1" in cfg.read_text(
+            encoding="utf-8-sig", errors="replace").lower().replace(" ", "")
         print(("✓" if enabled else "✗") + f" Replay API {'activée' if enabled else 'désactivée'}"
               f" dans {cfg}" + ("" if enabled else " (lolcoach-auto activer-replay-api)"))
+        ok = ok and enabled
     try:
         with ReplayClient() as replay:
             replay.playback()

@@ -88,6 +88,25 @@ def test_round_trip_cloud_pc_cloud(repos):
     assert cloud.heads() == {}  # branche supprimée une fois lue
 
 
+def test_bracketed_title_and_badly_typed_answer(repos, tmp_path):
+    """Un titre d'IA « [S16] … [Guide] » était relu comme une liste : write_card levait une
+    erreur qui arrêtait la lecture. Une réponse {"fiches": 1} arrêtait le relais côté PC."""
+    cloud, pc, tmp = repos
+    titled = {"fiches": [{**ANSWER["fiches"][0], "titre": "[S16] Préparer un dragon [Guide]"}]}
+    relais.request_cards(cloud, URL, "JUNGLE")
+    state = relais.State(pc.git_dir() / "lolcoach-relais")
+    relais.process_one(pc, state, FakeAsker(titled))
+    [outcome] = relais.read_answers(cloud, folder=tmp / "fiches")
+    assert (outcome.status, outcome.cards) == ("lue", 1)
+    assert load_cards(tmp / "fiches")[0][0].title == "[S16] Préparer un dragon [Guide]"
+
+    relais.request_cards(cloud, "https://youtu.be/aaaaaaaaaaa", "JUNGLE")
+    request_id = relais.process_one(pc, state, FakeAsker({"fiches": 1}))
+    assert state.requests[request_id]["etat"] == "fait"
+    [outcome] = relais.read_answers(cloud, folder=tmp / "fiches")
+    assert outcome.status == "erreur"
+
+
 def test_relay_commits_carry_no_personal_identity(repos):
     cloud, pc, tmp = repos
     branch, _ = relais.request_cards(cloud, URL, "JUNGLE")
@@ -258,6 +277,13 @@ def test_cloud_cannot_delete_so_it_marks_and_the_pc_cleans_up(repos, monkeypatch
     assert relais.read_answers(cloud, folder=tmp / "fiches") == []
     assert len(load_cards(tmp / "fiches")[0]) == 1
 
+    # Le PC non plus n'y arrive pas une première fois (coupure réseau) : la branche ne doit
+    # pas être notée « examinée », sinon elle n'était plus jamais supprimée.
+    real_delete = pc.delete
+    monkeypatch.setattr(pc, "delete", refused)
+    ask = FakeAsker()
+    assert relais.process_one(pc, state, ask) is None and ask.calls == []
+    monkeypatch.setattr(pc, "delete", real_delete)
     assert relais.process_one(pc, state, FakeAsker()) is None
     assert cloud.heads() == {}  # supprimée par le PC
 

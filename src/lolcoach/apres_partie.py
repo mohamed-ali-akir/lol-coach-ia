@@ -44,7 +44,7 @@ from lolcoach.config import ConfigError
 from lolcoach.ia.consignes import PROMPT_VERSION, VISION_SCHEMA, report_prompt, vision_prompt
 from lolcoach.ia.fournisseurs import AIError, TextProvider, VisionProvider
 from lolcoach.modele.logistic import ArtifactError
-from lolcoach.riot import RiotClient, RiotError, RiotNotFound
+from lolcoach.riot import RiotClient, RiotError, RiotNotFound, validate_match_id
 from lolcoach.suivi import store as tracking
 from lolcoach.suivi.catalogue import BY_CODE
 
@@ -200,12 +200,18 @@ def look_at_captures(vision: VisionProvider, captures: list[Capture], champion: 
             payload.setdefault("echecs", []).append(f"{capture.moment.reason[:60]} : {exc}")
             continue
         minute = game_clock(capture.moment.ts_ms)
-        for moment in answer.get("moments") or []:
+        # Réponse mal typée ({"moments": 1}) : une TypeError arrêtait la surveillance.
+        moments = answer.get("moments") if isinstance(answer, dict) else None
+        proposals = answer.get("propositions") if isinstance(answer, dict) else None
+        if not isinstance(moments, list) or not isinstance(proposals, list | None):
+            payload.setdefault("echecs", []).append(
+                f"{capture.moment.reason[:60]} : réponse de l'IA mal formée")
+            continue
+        for moment in moments:
             if isinstance(moment, dict):
                 moment.setdefault("minute", minute)
                 payload["moments"].append(moment)
-        payload["propositions"] += [p for p in answer.get("propositions") or []
-                                    if isinstance(p, dict)]
+        payload["propositions"] += [p for p in proposals or [] if isinstance(p, dict)]
     return payload
 
 
@@ -235,6 +241,9 @@ def after_game(coach: Coach, puuid: str, match_id: str, options: Options,
                lcu: LcuClient | None = None) -> AfterGame:
     """Analyse complète d'une partie déjà en base. Les étapes facultatives qui échouent
     sont notées dans `warnings`."""
+    # Le numéro sert de nom de dossier (replays) et de fichier (rapport) : sans contrôle, une
+    # valeur lue en base depuis une archive modifiée (« ../../x ») écrivait ailleurs.
+    validate_match_id(match_id)
     result = AfterGame(match_id)
     coach.track(puuid, match_ids=[match_id])
     # Le rapport est établi une fois et sert au contexte : il était calculé deux fois.
@@ -242,7 +251,7 @@ def after_game(coach: Coach, puuid: str, match_id: str, options: Options,
     context = coaching_context(coach, puuid, match_id, computed)
     report = computed.report
 
-    if options.replay and report is not None and report.has_timeline:
+    if options.replay and report.has_timeline:
         try:
             if lcu is None or options.game_id is None:
                 raise LcuError("client League of Legends ou identifiant de partie absent")
@@ -268,7 +277,7 @@ def after_game(coach: Coach, puuid: str, match_id: str, options: Options,
             result.warnings.append(f"replay non analysé : {exc}")
 
     text = str(context.get("rapport_factuel", ""))
-    if writer is not None and report is not None:
+    if writer is not None:
         try:
             written, suspicious = write_report(writer, context)
             text, result.author = written, writer.name
@@ -308,7 +317,12 @@ class Watcher:
             phase = client.gameflow_phase()
             if phase in END_PHASES and previous_phase not in END_PHASES:
                 game_id = client.end_of_game_game_id()
-                if game_id is not None and game_id not in self.seen:
+                if game_id is None:
+                    # Statistiques de fin de partie pas encore prêtes (souvent en PreEndOfGame) :
+                    # on garde la phase d'avant pour réessayer au passage suivant, sinon la
+                    # partie n'était jamais analysée.
+                    return previous_phase
+                if game_id not in self.seen:
                     self.seen.add(game_id)
                     self.on_game_end(game_id)
         return phase

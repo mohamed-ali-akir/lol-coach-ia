@@ -96,8 +96,6 @@ def coaching_context(coach: Coach, puuid: str, match_id: str | None = None,
     result = computed if computed is not None else coach.report(puuid, match_id)
     report = result.report
     context: dict[str, Any] = {"rapport_factuel": result.text}
-    if report is None:
-        return context
     errors = tracking.match_errors(coach.engine, puuid, report.match_id)
     progress = coach.progression(puuid)
     context.update({

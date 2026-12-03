@@ -30,7 +30,6 @@ import shlex
 import shutil
 import subprocess
 import tempfile
-import time
 from collections.abc import Callable, Mapping, Sequence
 from pathlib import Path
 from typing import Any, Protocol
@@ -106,6 +105,11 @@ def extract_json(text: str) -> dict[str, Any]:
                 continue
         if not isinstance(candidate, dict):
             continue
+        if candidate.get("is_error") is True or str(candidate.get("status", "")).upper() == "ERROR":
+            # Enveloppe d'erreur dont le texte contient un objet JSON (« 429: {"error": …} ») :
+            # déballée d'abord, elle passait pour une analyse valide.
+            raise AIError("l'IA a renvoyé une erreur : "
+                          f"{str(candidate.get('result') or candidate.get('error') or '')[:200]}")
         inner = _envelope_payload(candidate)
         if inner is not None:
             return inner
@@ -288,6 +292,11 @@ class CommandProvider:
                 f"fichiers, dans l'ordre) :\n{listing}\n\nRéponds uniquement par l'objet JSON.")
         return extract_json(self._call(full, images[:MAX_IMAGES], schema))
 
+    def ask_json(self, prompt: str, schema: dict[str, Any]) -> dict[str, Any]:
+        """Réponse JSON sans image, avec son schéma (fiches tirées d'une vidéo) : passer par
+        write() donnait à --json-schema un simple {"type": "object"}."""
+        return extract_json(self._call(prompt, [], schema))
+
     def write(self, prompt: str) -> str:
         text = extract_text(self._call(prompt, [], None))
         if not text:
@@ -300,8 +309,7 @@ class CommandProvider:
 class GeminiProvider:
     """API Gemini via le SDK officiel `google-genai` (clé GEMINI_API_KEY ou GOOGLE_API_KEY)."""
 
-    def __init__(self, model: str = DEFAULT_GEMINI_MODEL, client: Any = None,
-                 sleep: Callable[[float], None] = time.sleep) -> None:
+    def __init__(self, model: str = DEFAULT_GEMINI_MODEL, client: Any = None) -> None:
         try:
             from google import genai
             from google.genai import types
@@ -310,7 +318,6 @@ class GeminiProvider:
         self._types = types
         self._client = client or genai.Client()
         self._model = model
-        self._sleep = sleep
         self.name = f"gemini:{model}"
 
     def _generate(self, contents: list[Any], schema: dict[str, Any] | None) -> Any:

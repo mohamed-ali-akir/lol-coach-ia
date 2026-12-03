@@ -101,6 +101,21 @@ def test_allowed_hosts_for_remote_listening():
         *local, "coach.exemple.test", "192.168.1.10")
 
 
+def test_short_token_stops_the_server_with_a_message(tmp_path, monkeypatch):
+    """Un LOLCOACH_API_TOKEN trop court arrête le serveur par un message, pas par une trace."""
+    from lolcoach.api import server
+
+    monkeypatch.chdir(tmp_path)  # aucun .env lu
+    for name in ("LOLCOACH_API_HOST", "LOLCOACH_API_ALLOW_REMOTE", "LOLCOACH_LLM", "RIOT_API_KEY"):
+        monkeypatch.delenv(name, raising=False)
+    monkeypatch.setenv("DATABASE_URL", f"sqlite:///{tmp_path / 'coach.db'}")
+    monkeypatch.setenv("LOLCOACH_MODELS_DIR", str(tmp_path))
+    monkeypatch.setenv("LOLCOACH_API_TOKEN", "trop-court")
+    with pytest.raises(SystemExit) as stopped:
+        server.main([])
+    assert "au moins 16 caractères" in str(stopped.value.code)
+
+
 def test_no_cors_and_safe_headers(client):
     response = client.get("/status", headers={**AUTH, "Origin": "https://site-pirate.example"})
     assert "access-control-allow-origin" not in response.headers

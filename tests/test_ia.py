@@ -30,7 +30,10 @@ def test_extract_json_failure_and_text_envelopes():
         f.extract_text(json.dumps({"is_error": True, "result": "quota"}))
     # Un refus ou de la prose dans l'enveloppe n'est pas « aucune erreur vue ».
     for envelope in ({"type": "result", "result": "Je ne peux pas analyser ces images."},
-                     {"is_error": True, "result": "quota"}, {"response": "Désolé."}):
+                     {"is_error": True, "result": "quota"}, {"response": "Désolé."},
+                     # Erreur dont le texte contient un objet JSON : il passait pour l'analyse.
+                     {"is_error": True, "result": '429: {"error": "quota"}'},
+                     {"status": "ERROR", "response": '{"moments": []}'}):
         with pytest.raises(f.AIError):
             f.extract_json(json.dumps(envelope))
 
@@ -64,6 +67,19 @@ def test_command_provider_vision(tmp_path):
     assert args[:2] == ["agy", "-p"] and "Regarde ces images" in args[2]
     assert str(images[0].resolve()) in args  # un chemin avec espace reste un seul argument
     assert json.loads(runner.files["schema.json"]) == VISION_SCHEMA
+
+
+def test_cards_by_command_send_the_cards_schema(monkeypatch):
+    """Avec LOLCOACH_FICHES=agy, --json-schema recevait {"type": "object"} au lieu du schéma
+    des fiches."""
+    from lolcoach import fiches_cli
+
+    runner = FakeRunner(json.dumps({"result": '{"fiches": []}'}))
+    provider = f.CommandProvider(f.PRESETS["agy"]["vision"], name="agy", runner=runner)
+    monkeypatch.setattr(fiches_cli, "_cards_provider", lambda: provider)
+    answer, name = fiches_cli.ask_for_cards("https://youtu.be/dQw4w9WgXcQ", "JUNGLE")
+    assert (answer, name) == ({"fiches": []}, "agy")
+    assert json.loads(runner.files["schema.json"]) == fiches_cli.CARDS_SCHEMA
 
 
 def test_long_prompt_goes_through_a_file():

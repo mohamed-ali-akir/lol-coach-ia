@@ -274,12 +274,20 @@ def read_answers(git: Git, keep: bool = False, folder: Path | None = None) -> li
                 outcomes.append(Outcome(branch, "erreur", f"réponse inutilisable : {exc}"))
             else:
                 fresh = [c for c in cards if (c.source, c.title) not in already]
+                written = []
                 for card in fresh:
-                    write_card(card, folder)
+                    # Une fiche refusée à l'écriture n'arrête plus la lecture des autres
+                    # branches (l'exception sortait de la boucle).
+                    try:
+                        write_card(card, folder)
+                    except KnowledgeError as exc:
+                        _log(f"Fiche {card.id} non écrite : {exc}")
+                        continue
+                    written.append(card)
                     existing.add(card.id)
                     already.add((card.source, card.title))
-                outcomes.append(Outcome(branch, "lue", ", ".join(c.id for c in fresh),
-                                        len(fresh)))
+                outcomes.append(Outcome(branch, "lue", ", ".join(c.id for c in written),
+                                        len(written)))
         if not keep:
             try:
                 git.delete(branch)
@@ -347,7 +355,10 @@ def pending(git: Git, state: State) -> list[tuple[Request, bytes]]:
                 _log(f"{branch} lue par le cloud : supprimée.")
                 continue
         except RelayError as exc:
-            _log(f"{branch} : suppression impossible ({exc})")
+            # Sans `continue`, la branche était notée « examinée » juste après et sa
+            # suppression n'était plus jamais retentée.
+            _log(f"{branch} : suppression impossible ({exc}), nouvel essai au prochain passage")
+            continue
         if (answered and answered.get("id_demande") == request.request_id) \
                 or state.requests.get(request.request_id, {}).get("etat") == "fait":
             state.mark(f"branche:{branch}", sha=remote_sha)
@@ -371,7 +382,10 @@ def process_one(git: Git, state: State, ask: Asker = ask_for_cards) -> str | Non
                           reponse=answer)
         if len(payload) > MAX_ANSWER_BYTES:
             raise AIError(f"réponse trop volumineuse ({len(payload)} octets)")
-        count = len(answer.get("fiches") or []) if isinstance(answer, dict) else 0
+        # {"fiches": 1} levait une TypeError non rattrapée : le relais s'arrêtait et la
+        # demande restait « en_cours ». Le cloud jugera la réponse à la lecture.
+        proposed = answer.get("fiches") if isinstance(answer, dict) else None
+        count = len(proposed) if isinstance(proposed, list) else 0
         summary = f"{count} fiche(s) proposée(s) par {provider}"
     except (AIError, KnowledgeError, ValueError, OSError) as exc:
         payload = _answer(request, "erreur", time.monotonic() - start, erreur=str(exc)[:500])

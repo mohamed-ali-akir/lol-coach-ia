@@ -125,7 +125,9 @@ class CoachTools:
         with RiotClient(config.riot_api_key, config.platform, config.region) as client:
             puuid, stats = pipeline.sync_player(client, self.coach.engine, archive, riot_id,
                                                 max(1, min(parties, 20)))
-        if self._puuid is None:
+        # Seul le joueur par défaut devient le joueur par défaut : synchroniser un ami en
+        # premier faisait viser cet ami par tous les appels suivants sans `joueur`.
+        if self._puuid is None and riot_id.casefold() == (self._riot_id or "").casefold():
             self._puuid = puuid
         analysed = self.coach.track(puuid, max(1, min(parties, 20)))
         return {"puuid": puuid, "nouvelles_parties": stats.saved,
@@ -147,18 +149,17 @@ class CoachTools:
         result = self.coach.report(puuid, partie)
         report = result.report
         data: dict[str, Any] = {"texte": result.text}
-        if report is not None:
-            data["faits"] = report_facts(report)
-            errors = tracking.match_errors(self.coach.engine, puuid, report.match_id)
-            # Comme contexte_coaching : une erreur contestée par le joueur n'est plus une
-            # erreur repérée. Elle reste listée à part, pour pouvoir effacer l'avis.
-            data["erreurs_reperees"] = [error_row(e) for e in errors
-                                        if e["confirmed"] is not False]
-            data["erreurs_contestees"] = [error_row(e) for e in errors
-                                          if e["confirmed"] is False]
-            data["notes_du_joueur"] = [
-                {"minute": None if n["ts_ms"] is None else clock(n["ts_ms"]), "texte": n["text"]}
-                for n in tracking.notes(self.coach.engine, puuid, report.match_id)]
+        data["faits"] = report_facts(report)
+        errors = tracking.match_errors(self.coach.engine, puuid, report.match_id)
+        # Comme contexte_coaching : une erreur contestée par le joueur n'est plus une
+        # erreur repérée. Elle reste listée à part, pour pouvoir effacer l'avis.
+        data["erreurs_reperees"] = [error_row(e) for e in errors
+                                    if e["confirmed"] is not False]
+        data["erreurs_contestees"] = [error_row(e) for e in errors
+                                      if e["confirmed"] is False]
+        data["notes_du_joueur"] = [
+            {"minute": None if n["ts_ms"] is None else clock(n["ts_ms"]), "texte": n["text"]}
+            for n in tracking.notes(self.coach.engine, puuid, report.match_id)]
         return data
 
     def contexte_coaching(self, joueur: str | None = None, partie: str | None = None
