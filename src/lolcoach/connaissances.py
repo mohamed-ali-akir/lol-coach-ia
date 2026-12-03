@@ -108,7 +108,10 @@ def parse_card(text: str, path: Path | None = None) -> Card:
         key, sep, raw = line.partition(":")
         if not sep:
             raise KnowledgeError(f"{path or 'fiche'} : ligne d'en-tête illisible {line!r}")
-        header[key.strip().lower()] = _value(raw)
+        key = key.strip().lower()
+        # Seuls les champions forment une liste : un titre d'IA « [S16] Clear [Guide] » était
+        # relu comme une liste, et la fiche refusée.
+        header[key] = _value(raw) if key == "champions" else raw.strip().strip("\"'")
 
     def text_field(name: str, default: str | None = None) -> str | None:
         value = header.get(name, default)
@@ -213,6 +216,8 @@ def write_card(card: Card, folder: Path | None = None, overwrite: bool = False) 
     """Écrit une fiche (proposée par une IA ou par le joueur). Rangée par rôle."""
     if not _ID_RE.match(card.id):
         raise KnowledgeError(f"identifiant invalide {card.id!r}")
+    if card.role not in ROLES:  # le rôle sert de nom de dossier : vérifié avant mkdir
+        raise KnowledgeError(f"rôle inconnu {card.role!r}")
     folder = folder or knowledge_dir()
     target = folder / card.role.lower() / f"{card.id}.md"
     if target.exists() and not overwrite:
