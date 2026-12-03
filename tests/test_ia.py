@@ -30,7 +30,10 @@ def test_extract_json_failure_and_text_envelopes():
         f.extract_text(json.dumps({"is_error": True, "result": "quota"}))
     # Un refus ou de la prose dans l'enveloppe n'est pas « aucune erreur vue ».
     for envelope in ({"type": "result", "result": "Je ne peux pas analyser ces images."},
-                     {"is_error": True, "result": "quota"}, {"response": "Désolé."}):
+                     {"is_error": True, "result": "quota"}, {"response": "Désolé."},
+                     # Erreur dont le texte contient un objet JSON : il passait pour l'analyse.
+                     {"is_error": True, "result": '429: {"error": "quota"}'},
+                     {"status": "ERROR", "response": '{"moments": []}'}):
         with pytest.raises(f.AIError):
             f.extract_json(json.dumps(envelope))
 
