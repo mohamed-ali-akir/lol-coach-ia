@@ -41,14 +41,20 @@ MAX_OUTPUT_CHARS = 200_000
 # Au-delà, la consigne passe par un fichier : une ligne de commande Windows est limitée à
 # environ 32 000 caractères.
 LONG_PROMPT = 6_000
+# Modèles d'agy : Neon High par défaut, Neon Medium en repli si le premier échoue (quota
+# épuisé, modèle retiré). Sans préciser de modèle, agy prenait celui de ses réglages.
+AGY_MODEL = "gemini-4-neon-high"
+AGY_FALLBACK_MODEL = "gemini-4-neon-medium"
 
 # Gabarits des commandes connues. Jetons remplacés : {prompt} (texte de la consigne),
 # {prompt_file}, {schema_file} (schéma JSON attendu), {images} (chemins, un jeton chacun),
-# {dossier} (dossier des images).
+# {dossier} (dossier des images), {model} (modèle, voir `agy_models`).
+# L'option du modèle est `--model` : agy refuse `-m`.
 PRESETS: dict[str, dict[str, str]] = {
     "agy": {
-        "vision": "agy -p {prompt} --output-format json --json-schema {schema_file}",
-        "redaction": "agy -p {prompt} --output-format json",
+        "vision": "agy --model {model} -p {prompt} --output-format json "
+                  "--json-schema {schema_file}",
+        "redaction": "agy --model {model} -p {prompt} --output-format json",
     },
     # --tools Read : Read est le SEUL outil disponible. --allowedTools seul ne fait qu'approuver
     # Read d'office ; les autres outils restaient utilisables si les réglages de Claude Code les
@@ -227,6 +233,13 @@ def split_command(template: str, os_name: str = os.name) -> list[str]:
             else token for token in tokens]
 
 
+def agy_models(chosen: str = "") -> tuple[str, ...]:
+    """Modèles essayés dans l'ordre pour le jeton {model}. Un modèle choisi exprès
+    (LOLCOACH_*_MODEL) est le seul essayé ; sinon Neon High, puis Neon Medium."""
+    chosen = chosen.strip()
+    return (chosen,) if chosen else (AGY_MODEL, AGY_FALLBACK_MODEL)
+
+
 def _run(args: list[str], timeout: float) -> subprocess.CompletedProcess[str]:
     args = [resolve_command(args[0]), *args[1:]]
     return subprocess.run(args, capture_output=True, text=True, timeout=timeout,
@@ -239,7 +252,7 @@ class CommandProvider:
     passe par un interpréteur de commandes."""
 
     def __init__(self, template: str, name: str = "commande", timeout: float = COMMAND_TIMEOUT_S,
-                 runner: Runner | None = None) -> None:
+                 runner: Runner | None = None, models: Sequence[str] | None = None) -> None:
         self.tokens = split_command(template)
         if not self.tokens:
             raise AIError("commande vide")
@@ -249,9 +262,14 @@ class CommandProvider:
         self.name = name
         self._timeout = timeout
         self._runner = runner or _run
+        # Sans jeton {model}, un second essai relancerait la même commande : un seul essai.
+        if any("{model}" in token for token in self.tokens):
+            self._models: tuple[str, ...] = tuple(models) if models else agy_models()
+        else:
+            self._models = ("",)
 
     def _args(self, prompt: str, images: Sequence[Path], schema: dict[str, Any] | None,
-              workdir: Path) -> list[str]:
+              workdir: Path, model: str = "") -> list[str]:
         prompt_file = workdir / "consigne.txt"
         prompt_file.write_text(prompt, encoding="utf-8")
         schema_file = workdir / "schema.json"
@@ -268,22 +286,30 @@ class CommandProvider:
             args.append(token.replace("{prompt_file}", str(prompt_file))
                         .replace("{schema_file}", str(schema_file))
                         .replace("{dossier}", folder)
+                        .replace("{model}", model)
                         .replace("{prompt}", prompt))
         return args
 
-    def _call(self, prompt: str, images: Sequence[Path], schema: dict[str, Any] | None) -> str:
+    def _run_once(self, prompt: str, images: Sequence[Path], schema: dict[str, Any] | None,
+                  model: str) -> subprocess.CompletedProcess[str]:
         with tempfile.TemporaryDirectory(prefix="lolcoach-") as tmp:
-            args = self._args(prompt, images, schema, Path(tmp))
+            args = self._args(prompt, images, schema, Path(tmp), model)
             try:
-                done = self._runner(args, self._timeout)
+                return self._runner(args, self._timeout)
             except subprocess.TimeoutExpired as exc:
                 raise AIError(f"{self.name} n'a pas répondu en {self._timeout:.0f} s") from exc
             except OSError as exc:
                 raise AIError(f"{self.name} n'a pas pu être lancé : {exc}") from exc
-        if done.returncode != 0:
-            detail = (done.stderr or done.stdout or "").strip().splitlines()[-1:] or [""]
-            raise AIError(f"{self.name} a échoué (code {done.returncode}) : {detail[0][:300]}")
-        return (done.stdout or "")[:MAX_OUTPUT_CHARS]
+
+    def _call(self, prompt: str, images: Sequence[Path], schema: dict[str, Any] | None) -> str:
+        # Modèle de repli seulement sur un échec de la commande (quota, modèle inconnu) : un
+        # délai dépassé ne fait pas attendre une seconde fois COMMAND_TIMEOUT_S.
+        for model in self._models:
+            done = self._run_once(prompt, images, schema, model)
+            if done.returncode == 0:
+                return (done.stdout or "")[:MAX_OUTPUT_CHARS]
+        detail = (done.stderr or done.stdout or "").strip().splitlines()[-1:] or [""]
+        raise AIError(f"{self.name} a échoué (code {done.returncode}) : {detail[0][:300]}")
 
     def look(self, prompt: str, images: Sequence[Path], schema: dict[str, Any]
              ) -> dict[str, Any]:
@@ -378,13 +404,13 @@ class ClaudeTextProvider:
 
 # --- Choix par variables d'environnement ---
 
-def _command(kind: str, choice: str, env_var: str) -> CommandProvider:
+def _command(kind: str, choice: str, env_var: str, model: str = "") -> CommandProvider:
     template = os.environ.get(env_var, "").strip()
     if choice in PRESETS:
         template = template or PRESETS[choice][kind]
     if not template:
         raise AIError(f"{env_var} est vide : décris la commande à lancer")
-    return CommandProvider(template, name=choice)
+    return CommandProvider(template, name=choice, models=agy_models(model))
 
 
 def vision_from_env() -> VisionProvider | None:
@@ -396,7 +422,8 @@ def vision_from_env() -> VisionProvider | None:
         return GeminiProvider(os.environ.get("LOLCOACH_VISION_MODEL", "").strip()
                               or DEFAULT_GEMINI_MODEL)
     if choice in ("agy", "claude-code", "commande"):
-        return _command("vision", choice, "LOLCOACH_VISION_CMD")
+        return _command("vision", choice, "LOLCOACH_VISION_CMD",
+                        os.environ.get("LOLCOACH_VISION_MODEL", ""))
     raise AIError(f"LOLCOACH_VISION inconnu : {choice!r} (aucun, gemini, agy, claude-code, "
                   "commande)")
 
@@ -412,6 +439,6 @@ def writer_from_env() -> TextProvider | None:
     if choice == "claude":
         return ClaudeTextProvider(model or None)
     if choice in ("agy", "claude-code", "commande"):
-        return _command("redaction", choice, "LOLCOACH_REDACTEUR_CMD")
+        return _command("redaction", choice, "LOLCOACH_REDACTEUR_CMD", model)
     raise AIError(f"LOLCOACH_REDACTEUR inconnu : {choice!r} (aucun, gemini, agy, claude-code, "
                   "claude, commande)")
