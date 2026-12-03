@@ -293,6 +293,11 @@ class CommandProvider:
                 f"fichiers, dans l'ordre) :\n{listing}\n\nRéponds uniquement par l'objet JSON.")
         return extract_json(self._call(full, images[:MAX_IMAGES], schema))
 
+    def ask_json(self, prompt: str, schema: dict[str, Any]) -> dict[str, Any]:
+        """Réponse JSON sans image, avec son schéma (fiches tirées d'une vidéo) : passer par
+        write() donnait à --json-schema un simple {"type": "object"}."""
+        return extract_json(self._call(prompt, [], schema))
+
     def write(self, prompt: str) -> str:
         text = extract_text(self._call(prompt, [], None))
         if not text:

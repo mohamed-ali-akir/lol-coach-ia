@@ -69,6 +69,19 @@ def test_command_provider_vision(tmp_path):
     assert json.loads(runner.files["schema.json"]) == VISION_SCHEMA
 
 
+def test_cards_by_command_send_the_cards_schema(monkeypatch):
+    """Avec LOLCOACH_FICHES=agy, --json-schema recevait {"type": "object"} au lieu du schéma
+    des fiches."""
+    from lolcoach import fiches_cli
+
+    runner = FakeRunner(json.dumps({"result": '{"fiches": []}'}))
+    provider = f.CommandProvider(f.PRESETS["agy"]["vision"], name="agy", runner=runner)
+    monkeypatch.setattr(fiches_cli, "_cards_provider", lambda: provider)
+    answer, name = fiches_cli.ask_for_cards("https://youtu.be/dQw4w9WgXcQ", "JUNGLE")
+    assert (answer, name) == ({"fiches": []}, "agy")
+    assert json.loads(runner.files["schema.json"]) == fiches_cli.CARDS_SCHEMA
+
+
 def test_long_prompt_goes_through_a_file():
     runner = FakeRunner("Rapport rédigé")
     provider = f.CommandProvider("claude -p {prompt}", runner=runner)
