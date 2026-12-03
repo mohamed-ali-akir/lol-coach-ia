@@ -72,7 +72,9 @@ class Card:
         return data
 
     def to_markdown(self) -> str:
-        champions = ", ".join(self.champions)
+        # La liste est relue en coupant aux virgules : une virgule ou un crochet dans un nom
+        # (proposé par une IA) en ferait deux noms, ou couperait la liste.
+        champions = ", ".join(_one_line(re.sub(r"[,\[\]]", " ", c)) for c in self.champions)
         lines = ["---", f"id: {self.id}", f"titre: {_one_line(self.title)}",
                  f"role: {self.role}", f"theme: {_one_line(self.theme)}",
                  f"champions: [{champions}]"]
