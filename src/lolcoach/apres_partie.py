@@ -200,12 +200,18 @@ def look_at_captures(vision: VisionProvider, captures: list[Capture], champion: 
             payload.setdefault("echecs", []).append(f"{capture.moment.reason[:60]} : {exc}")
             continue
         minute = game_clock(capture.moment.ts_ms)
-        for moment in answer.get("moments") or []:
+        # Réponse mal typée ({"moments": 1}) : une TypeError arrêtait la surveillance.
+        moments = answer.get("moments") if isinstance(answer, dict) else None
+        proposals = answer.get("propositions") if isinstance(answer, dict) else None
+        if not isinstance(moments, list) or not isinstance(proposals, list | None):
+            payload.setdefault("echecs", []).append(
+                f"{capture.moment.reason[:60]} : réponse de l'IA mal formée")
+            continue
+        for moment in moments:
             if isinstance(moment, dict):
                 moment.setdefault("minute", minute)
                 payload["moments"].append(moment)
-        payload["propositions"] += [p for p in answer.get("propositions") or []
-                                    if isinstance(p, dict)]
+        payload["propositions"] += [p for p in proposals or [] if isinstance(p, dict)]
     return payload
 
 
@@ -308,7 +314,12 @@ class Watcher:
             phase = client.gameflow_phase()
             if phase in END_PHASES and previous_phase not in END_PHASES:
                 game_id = client.end_of_game_game_id()
-                if game_id is not None and game_id not in self.seen:
+                if game_id is None:
+                    # Statistiques de fin de partie pas encore prêtes (souvent en PreEndOfGame) :
+                    # on garde la phase d'avant pour réessayer au passage suivant, sinon la
+                    # partie n'était jamais analysée.
+                    return previous_phase
+                if game_id not in self.seen:
                     self.seen.add(game_id)
                     self.on_game_end(game_id)
         return phase
