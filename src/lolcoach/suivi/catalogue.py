@@ -128,7 +128,8 @@ CATALOGUE: tuple[ErrorType, ...] = (
 )
 
 BY_CODE = {error.code: error for error in CATALOGUE}
-assert len(BY_CODE) == len(CATALOGUE), "codes d'erreur en double"
+if len(BY_CODE) != len(CATALOGUE):  # pas un assert : `python -O` le retirerait
+    raise RuntimeError("codes d'erreur en double dans le catalogue")
 
 
 def for_role(role: str) -> list[ErrorType]:

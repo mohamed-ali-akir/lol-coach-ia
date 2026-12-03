@@ -147,18 +147,17 @@ class CoachTools:
         result = self.coach.report(puuid, partie)
         report = result.report
         data: dict[str, Any] = {"texte": result.text}
-        if report is not None:
-            data["faits"] = report_facts(report)
-            errors = tracking.match_errors(self.coach.engine, puuid, report.match_id)
-            # Comme contexte_coaching : une erreur contestée par le joueur n'est plus une
-            # erreur repérée. Elle reste listée à part, pour pouvoir effacer l'avis.
-            data["erreurs_reperees"] = [error_row(e) for e in errors
-                                        if e["confirmed"] is not False]
-            data["erreurs_contestees"] = [error_row(e) for e in errors
-                                          if e["confirmed"] is False]
-            data["notes_du_joueur"] = [
-                {"minute": None if n["ts_ms"] is None else clock(n["ts_ms"]), "texte": n["text"]}
-                for n in tracking.notes(self.coach.engine, puuid, report.match_id)]
+        data["faits"] = report_facts(report)
+        errors = tracking.match_errors(self.coach.engine, puuid, report.match_id)
+        # Comme contexte_coaching : une erreur contestée par le joueur n'est plus une
+        # erreur repérée. Elle reste listée à part, pour pouvoir effacer l'avis.
+        data["erreurs_reperees"] = [error_row(e) for e in errors
+                                    if e["confirmed"] is not False]
+        data["erreurs_contestees"] = [error_row(e) for e in errors
+                                      if e["confirmed"] is False]
+        data["notes_du_joueur"] = [
+            {"minute": None if n["ts_ms"] is None else clock(n["ts_ms"]), "texte": n["text"]}
+            for n in tracking.notes(self.coach.engine, puuid, report.match_id)]
         return data
 
     def contexte_coaching(self, joueur: str | None = None, partie: str | None = None

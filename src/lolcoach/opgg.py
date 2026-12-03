@@ -27,7 +27,7 @@ import time
 from collections.abc import Callable
 from datetime import UTC, datetime
 from pathlib import Path
-from typing import Any
+from typing import Any, NoReturn
 
 import httpx
 
@@ -103,7 +103,7 @@ def parse_opgg_text(text: str) -> dict[str, Any] | None:
         while pos < len(source) and source[pos].isspace():
             pos += 1
 
-    def fail() -> None:
+    def fail() -> NoReturn:
         raise OpggError(f"format OP.GG inattendu (position {pos})")
 
     def items(close: str, depth: int) -> list[Any]:
@@ -154,7 +154,6 @@ def parse_opgg_text(text: str) -> dict[str, Any] | None:
         name = _NAME_RE.match(source, pos)
         if not name:
             fail()
-        assert name is not None
         pos = name.end()
         if name[0] in ("None", "null"):
             return None

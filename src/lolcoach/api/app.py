@@ -278,7 +278,6 @@ def create_app(
     ) -> dict[str, Any]:
         result = coach.diagnostic(puuid, games, role, use_llm(rewrite))
         found = result.diagnostic
-        assert found is not None
         return {
             "text": result.text, "rewritten": result.rewritten, "note": result.note,
             "coach_note": result.coach_note,
@@ -291,7 +290,6 @@ def create_app(
 
     def report_payload(puuid: str, match_id: str | None, rewrite: bool) -> dict[str, Any]:
         result = coach.report(puuid, match_id, use_llm(rewrite))
-        assert result.report is not None
         return {"text": result.text, "rewritten": result.rewritten, "note": result.note,
                 "coach_note": result.coach_note, "report": asdict(result.report)}
 
