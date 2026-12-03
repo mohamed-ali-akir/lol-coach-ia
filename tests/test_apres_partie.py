@@ -111,6 +111,13 @@ def test_one_failed_vision_moment_keeps_the_others(tmp_path):
     assert apres_partie.video_findings(payload)[0]["solution"] == "reculer après sa vague"
 
 
+def test_after_game_refuses_a_match_id_that_is_a_path(coach, tmp_path):
+    options = apres_partie.Options(reports_dir=tmp_path / "r", replays_dir=tmp_path / "v")
+    with pytest.raises(ValueError, match="identifiant de partie invalide"):
+        apres_partie.after_game(coach, DEMO_PUUID, "../../hors", options)
+    assert not (tmp_path / "r").exists() and not (tmp_path / "v").exists()
+
+
 def test_after_game_without_ai_keeps_factual_report(coach, tmp_path, monkeypatch):
     match_id = coach.matches(DEMO_PUUID, 1)[0]["match_id"]
     options = apres_partie.Options(replay=True, reports_dir=tmp_path / "r")

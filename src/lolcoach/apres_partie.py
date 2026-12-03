@@ -44,7 +44,7 @@ from lolcoach.config import ConfigError
 from lolcoach.ia.consignes import PROMPT_VERSION, VISION_SCHEMA, report_prompt, vision_prompt
 from lolcoach.ia.fournisseurs import AIError, TextProvider, VisionProvider
 from lolcoach.modele.logistic import ArtifactError
-from lolcoach.riot import RiotClient, RiotError, RiotNotFound
+from lolcoach.riot import RiotClient, RiotError, RiotNotFound, validate_match_id
 from lolcoach.suivi import store as tracking
 from lolcoach.suivi.catalogue import BY_CODE
 
@@ -241,6 +241,9 @@ def after_game(coach: Coach, puuid: str, match_id: str, options: Options,
                lcu: LcuClient | None = None) -> AfterGame:
     """Analyse complète d'une partie déjà en base. Les étapes facultatives qui échouent
     sont notées dans `warnings`."""
+    # Le numéro sert de nom de dossier (replays) et de fichier (rapport) : sans contrôle, une
+    # valeur lue en base depuis une archive modifiée (« ../../x ») écrivait ailleurs.
+    validate_match_id(match_id)
     result = AfterGame(match_id)
     coach.track(puuid, match_ids=[match_id])
     # Le rapport est établi une fois et sert au contexte : il était calculé deux fois.
