@@ -31,7 +31,7 @@ def test_lockfile(tmp_path, monkeypatch):
     assert parse_lockfile("LeagueClient:1234:54321:s3cr3t:https\n") == Lockfile(
         1234, 54321, "s3cr3t", "https")
     for bad in ("", "a:b:c", "LeagueClient:x:54321:pw:https", "LeagueClient:1:99999:pw:https",
-                "LeagueClient:1:2:pw:https:extra"):
+                "LeagueClient:1:2:pw:https:extra", "LeagueClient:1:2²:pw:https"):
         with pytest.raises(LcuError):
             parse_lockfile(bad)
     assert read_lockfile([tmp_path]) is None  # client fermé
@@ -120,6 +120,20 @@ def test_merge_and_thin():
     frames = [f"f{i}" for i in range(28)]
     thinned = thin_frames(frames, 12)
     assert len(thinned) == 12 and thinned[0] == "f0" and thinned[-1] == "f27"
+    assert thin_frames(frames, 1) == ["f27"]  # divisait par zéro
+
+
+@pytest.mark.parametrize("bad_length", [[1], "inf", True, float("nan")])
+def test_replay_length_of_an_odd_type_is_waited_for(bad_length):
+    """{"length": [1]} levait TypeError, que la surveillance n'attend pas."""
+    answers = iter([bad_length, 1800.0])
+
+    def handler(request):
+        return httpx.Response(200, content=json.dumps({"length": next(answers)}))
+
+    http = httpx.Client(base_url="https://127.0.0.1:2999", transport=httpx.MockTransport(handler))
+    with ReplayClient(http=http, sleep=lambda s: None) as replay:
+        assert replay.wait_until_loaded() == 1800.0
 
 
 def test_replay_capture(tmp_path):

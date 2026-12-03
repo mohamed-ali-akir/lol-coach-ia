@@ -62,7 +62,10 @@ def parse_lockfile(text: str) -> Lockfile:
     if len(parts) != 5:
         raise LcuError("lockfile illisible")
     _, pid, port, password, protocol = parts
-    if not pid.isdigit() or not port.isdigit() or not 0 < int(port) < 65536 or not password:
+    # isdecimal et non isdigit : « ² » passe isdigit, puis int() levait ValueError au lieu
+    # de LcuError.
+    if not pid.isdecimal() or not port.isdecimal() or not 0 < int(port) < 65536 \
+            or not password:
         raise LcuError("lockfile illisible")
     return Lockfile(int(pid), int(port), password, protocol)
 
