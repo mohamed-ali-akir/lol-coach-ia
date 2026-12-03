@@ -125,7 +125,9 @@ class CoachTools:
         with RiotClient(config.riot_api_key, config.platform, config.region) as client:
             puuid, stats = pipeline.sync_player(client, self.coach.engine, archive, riot_id,
                                                 max(1, min(parties, 20)))
-        if self._puuid is None:
+        # Seul le joueur par défaut devient le joueur par défaut : synchroniser un ami en
+        # premier faisait viser cet ami par tous les appels suivants sans `joueur`.
+        if self._puuid is None and riot_id.casefold() == (self._riot_id or "").casefold():
             self._puuid = puuid
         analysed = self.coach.track(puuid, max(1, min(parties, 20)))
         return {"puuid": puuid, "nouvelles_parties": stats.saved,
