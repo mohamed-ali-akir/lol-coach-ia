@@ -28,6 +28,14 @@ def test_parse_and_round_trip(tmp_path):
         k.write_card(card, tmp_path)  # pas d'écrasement par défaut
 
 
+def test_unknown_role_creates_no_folder(tmp_path):
+    card = k.parse_card(CARD)
+    card.role = "../../hors"
+    with pytest.raises(k.KnowledgeError):
+        k.write_card(card, tmp_path / "a" / "fiches")
+    assert not (tmp_path / "hors").exists()  # rien de créé hors du dossier des fiches
+
+
 def test_champion_with_comma_stays_one_name():
     """Un nom proposé par une IA avec une virgule ou un crochet était relu comme deux noms."""
     card = k.parse_card(CARD)
