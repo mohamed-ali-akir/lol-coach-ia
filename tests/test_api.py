@@ -245,6 +245,23 @@ def test_rewrite_quota_protects_against_runaway_costs(demo):
     assert client.get(f"/players/{DEMO_PUUID}/report", headers=AUTH).status_code == 200
 
 
+def test_rewrite_quota_is_not_spent_on_missing_players_or_games(demo):
+    """Le quota était décompté avant de chercher le joueur : des demandes sur un joueur ou une
+    partie inconnus (404) bloquaient ensuite les vraies demandes."""
+    provider = EchoProvider()
+    client = make_client(Coach(demo.engine, demo.models_dir, provider), llm_per_hour=1)
+    unknown = "x" * 78
+    for url in (f"/players/{unknown}/report?rewrite=true",
+                f"/players/{DEMO_PUUID}/matches/EUW1_1/report?rewrite=true",
+                f"/players/{unknown}/diagnostic?rewrite=true"):
+        assert client.get(url, headers=AUTH).status_code in (404, 409), url
+    assert provider.calls == 0
+    first = client.get(f"/players/{DEMO_PUUID}/report?rewrite=true", headers=AUTH)
+    assert first.status_code == 200 and first.json()["rewritten"] is True
+    assert client.get(f"/players/{DEMO_PUUID}/report?rewrite=true",
+                      headers=AUTH).status_code == 429
+
+
 def test_quota_window_slides():
     now = [0.0]
     quota = Quota(2, 60.0, clock=lambda: now[0])

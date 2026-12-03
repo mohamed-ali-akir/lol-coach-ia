@@ -206,12 +206,15 @@ def create_app(
         response.headers["Referrer-Policy"] = "no-referrer"
         return response
 
-    def use_llm(rewrite: bool) -> bool:
-        if not rewrite or coach.provider is None:
-            return rewrite
+    def take_llm_quota() -> bool:
         if not llm_quota.take():
             raise HTTPException(429, "Plafond d'appels au modèle de langage par heure atteint.")
         return True
+
+    def use_llm(rewrite: bool) -> bool | Callable[[], bool]:
+        # Quota décompté par le coach juste avant d'appeler le modèle : un joueur ou une partie
+        # introuvable (404) ne le consomme plus.
+        return take_llm_quota if rewrite else False
 
     def error(status: int) -> Callable[[Request, Exception], JSONResponse]:
         def handler(_request: Request, exc: Exception) -> JSONResponse:

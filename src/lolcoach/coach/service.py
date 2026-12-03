@@ -34,6 +34,8 @@ from lolcoach.suivi import store as tracking
 from lolcoach.suivi.progression import Progression, progression, render_progression
 
 T = TypeVar("T")
+# Faut-il ajouter le mot du coach ? Oui, non, ou une fonction qui décide au dernier moment.
+LlmChoice = bool | Callable[[], bool]
 
 DIAGNOSTIC_CACHE_SIZE = 128
 
@@ -126,12 +128,17 @@ class Coach:
         return {"reperes": self._benchmarks.available(), "victoire": winprob,
                 "references": self._references.available()}
 
-    def _finish(self, text: str, use_llm: bool) -> tuple[str, bool, str | None, str | None]:
-        """(texte, mot du coach ajouté ?, raison de son absence, mot du coach seul)."""
+    def _finish(self, text: str, use_llm: LlmChoice) -> tuple[str, bool, str | None, str | None]:
+        """(texte, mot du coach ajouté ?, raison de son absence, mot du coach seul).
+
+        `use_llm` peut être une fonction, appelée juste avant le modèle de langage : l'API y
+        décompte son quota, qui n'est ainsi pas pris par un joueur ou une partie introuvable."""
         if not use_llm:
             return text, False, None, None
         if self.provider is None:
             return text, False, "aucun modèle de langage configuré (LOLCOACH_LLM)", None
+        if callable(use_llm) and not use_llm():
+            return text, False, None, None
         result = rewrite(text, self.provider)
         return result.text, result.used_llm, result.reason, result.coach_note
 
@@ -207,12 +214,12 @@ class Coach:
         return diagnostic
 
     def diagnostic(self, puuid: str, n_games: int = 30, role: str | None = None,
-                   use_llm: bool = False) -> DiagnosticResult:
+                   use_llm: LlmChoice = False) -> DiagnosticResult:
         diagnostic = self._diagnose(puuid, n_games, role)
         finished = self._finish(render_diagnostic(diagnostic), use_llm)
         return DiagnosticResult(*finished, diagnostic=diagnostic)
 
-    def report(self, puuid: str, match_id: str | None = None, use_llm: bool = False
+    def report(self, puuid: str, match_id: str | None = None, use_llm: LlmChoice = False
                ) -> ReportResult:
         """Rapport d'une partie (la dernière par défaut), complété par la priorité actuelle
         du joueur et l'avancement de ses objectifs."""
