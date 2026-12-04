@@ -360,6 +360,18 @@ def test_every_agy_entry_point_gets_the_neon_models(monkeypatch):
     assert fiches_cli._cards_provider()._models == ("gemini-4-neon-low",)
 
 
+def test_unknown_cards_provider_is_named_in_the_error(monkeypatch):
+    from lolcoach import fiches_cli
+
+    monkeypatch.setattr(f.shutil, "which", lambda name: "/usr/bin/" + name)
+    monkeypatch.setenv("LOLCOACH_FICHES_CMD", "outil {prompt}")
+    monkeypatch.setenv("LOLCOACH_FICHES", "gemnii")  # faute de frappe
+    with pytest.raises(f.AIError, match="LOLCOACH_FICHES inconnu"):
+        fiches_cli._cards_provider()
+    monkeypatch.setenv("LOLCOACH_FICHES", "commande")
+    assert fiches_cli._cards_provider().tokens == ["outil", "{prompt}"]
+
+
 def test_claude_writer_refuses_an_empty_answer():
     """Une réponse de l'API Claude sans bloc de texte donnait un rapport vide : save_report le
     refusait, et même le rapport factuel était perdu (les autres rédacteurs lèvent AIError)."""
