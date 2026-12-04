@@ -12,8 +12,8 @@ le puuid ni aucune donnée de partie. La réponse n'est pas du JSON mais un text
 OP.GG : des lignes « class Nom: champ1,champ2 » puis une expression « Nom(valeur, …) »,
 lue par `parse_opgg_text`.
 
-Robustesse : délai de 15 s, réponse limitée à 512 Ko, forme vérifiée, et
-`champion_build` ne lève jamais d'exception : en cas de problème, il renvoie
+Robustesse : délai de 15 s par lecture et de 30 s en tout, réponse limitée à 512 Ko,
+forme vérifiée, et `champion_build` ne lève jamais d'exception : en cas de problème, il renvoie
 (None, raison) et le coach continue sans build. Les réponses sont gardées 24 h dans
 `donnees/cache/opgg` (dossier ignoré par Git). LOLCOACH_OPGG=0 coupe l'appel.
 """
@@ -35,6 +35,9 @@ OPGG_URL = "https://mcp-api.op.gg/mcp"
 TOOL = "lol_get_champion_analysis"
 LANG = "fr_FR"  # noms des objets et des runes en français
 TIMEOUT_S = 15.0
+# TIMEOUT_S borne chaque lecture : un serveur qui envoie un octet toutes les 10 s ne le dépasse
+# jamais. La durée totale de la réponse est donc bornée à part.
+TOTAL_TIMEOUT_S = 30.0
 MAX_BYTES = 512_000
 CACHE_DIR = Path("donnees") / "cache" / "opgg"
 CACHE_TTL_S = 24 * 3600
@@ -294,9 +297,10 @@ def opgg_champion(champion: str) -> str:
 
 
 def _http_fetch(payload: dict[str, Any]) -> str:
-    """POST vers OP.GG, réponse limitée à MAX_BYTES."""
+    """POST vers OP.GG, réponse limitée à MAX_BYTES et à TOTAL_TIMEOUT_S en tout."""
     headers = {"Content-Type": "application/json", "User-Agent": USER_AGENT,
                "Accept": "application/json, text/event-stream"}
+    deadline = time.monotonic() + TOTAL_TIMEOUT_S
     with httpx.Client(timeout=TIMEOUT_S, follow_redirects=False) as client, \
             client.stream("POST", OPGG_URL, json=payload, headers=headers) as response:
         if response.status_code != 200:
@@ -306,6 +310,8 @@ def _http_fetch(payload: dict[str, Any]) -> str:
             size += len(chunk)
             if size > MAX_BYTES:
                 raise OpggError("réponse d'OP.GG trop grosse")
+            if time.monotonic() > deadline:
+                raise OpggError("OP.GG trop lent")
             chunks.append(chunk)
     return b"".join(chunks).decode("utf-8", errors="replace")
 

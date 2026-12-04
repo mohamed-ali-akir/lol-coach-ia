@@ -1,4 +1,5 @@
 import json
+import time
 
 import httpx
 import pytest
@@ -145,6 +146,23 @@ def test_http_fetch_limits_size(monkeypatch):
     monkeypatch.setattr(opgg.httpx, "Client",
                         lambda **kw: real_client(transport=httpx.MockTransport(handler), **kw))
     with pytest.raises(opgg.OpggError, match="trop grosse"):
+        opgg._http_fetch({"params": {"arguments": {"champion": "BELVETH"}}})
+
+
+def test_http_fetch_limits_total_time(monkeypatch):
+    """Un serveur qui envoie un octet de temps en temps ne dépasse jamais le délai de 15 s
+    entre deux lectures : la durée totale est bornée à part."""
+    def slow_body():
+        for _ in range(20):
+            time.sleep(0.05)
+            yield b"x"
+
+    real_client = httpx.Client
+    monkeypatch.setattr(opgg, "TOTAL_TIMEOUT_S", 0.2)
+    monkeypatch.setattr(opgg.httpx, "Client", lambda **kw: real_client(
+        transport=httpx.MockTransport(lambda request: httpx.Response(200, content=slow_body())),
+        **kw))
+    with pytest.raises(opgg.OpggError, match="trop lent"):
         opgg._http_fetch({"params": {"arguments": {"champion": "BELVETH"}}})
 
 
