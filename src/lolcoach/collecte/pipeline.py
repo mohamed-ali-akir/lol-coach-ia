@@ -437,6 +437,10 @@ def reimport(engine: Engine, archive: RawArchive) -> CollectStats:
     """Reconstruit la base à partir de l'archive brute, sans contacter Riot."""
     stats = CollectStats()
     for match_dto, timeline_dto in archive.iter_matches():
-        tier = (match_dto.get(ARCHIVE_META_KEY) or {}).get("tier")
+        # Un fichier abîmé (« _lolcoach » qui n'est pas un objet) levait AttributeError et
+        # arrêtait le réimport de toute l'archive ; un rang inconnu n'entre pas en base.
+        meta = match_dto.get(ARCHIVE_META_KEY)
+        tier = meta.get("tier") if isinstance(meta, dict) else None
+        tier = tier if tier in TIERS else None
         _count(stats, store_match(engine, match_dto, timeline_dto, tier, replace=True))
     return stats

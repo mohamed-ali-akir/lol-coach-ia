@@ -322,3 +322,17 @@ def test_collect_command_keeps_valid_counts():
                                           "--rafraichir-apres", "1.5"])
     assert args.joueurs == 3 and args.rafraichir_apres == 1.5
     assert cli.build_parser().parse_args(["classement", "MASTER", "--max", "50"]).max_joueurs == 50
+
+
+@pytest.mark.parametrize("meta", ["GOLD", ["GOLD"], {"tier": 5}, {"tier": "X" * 40}])
+def test_reimport_survives_a_damaged_archive_note(new_engine, tmp_path, meta):
+    """« _lolcoach » d'une autre forme levait AttributeError : tout le réimport s'arrêtait."""
+    match, timeline = simulated()
+    archive = RawArchive(tmp_path / "brut")
+    archive.save("14.23", match["metadata"]["matchId"], "match",
+                 {**match, pipeline.ARCHIVE_META_KEY: meta})
+    archive.save("14.23", match["metadata"]["matchId"], "timeline", timeline)
+    fresh = new_engine()
+    assert pipeline.reimport(fresh, archive).saved == 1
+    with fresh.connect() as conn:
+        assert conn.execute(select(db.matches.c.tier)).scalar_one() is None
