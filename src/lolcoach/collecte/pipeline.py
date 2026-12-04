@@ -124,8 +124,14 @@ def _save(engine: Engine, prepared: _Prepared, tier: str | None, snowball: bool,
             # transaction, n'est alors pas en base et l'enregistrement est refait.
             with engine.connect() as conn:
                 known = db.has_match(conn, prepared.match_row["match_id"])
-            if known or attempt == SAVE_ATTEMPTS:
+            if known:
                 return KNOWN, 0, has_timeline
+            if attempt == SAVE_ATTEMPTS:
+                # Toujours absente après le dernier essai : la compter « déjà connue » cachait
+                # une partie perdue. Elle est comptée écartée, et le journal le dit.
+                log.warning("Partie %s non enregistrée : conflit d'écriture répété",
+                            prepared.match_row["match_id"])
+                return REJECTED, 0, False
         except DBAPIError as exc:
             # Conflit passager avec une autre écriture (interblocage, ligne modifiée entre-temps) :
             # la transaction a été annulée en entier, on la refait après une courte attente.

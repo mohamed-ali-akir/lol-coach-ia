@@ -159,6 +159,23 @@ def test_player_added_concurrently_does_not_lose_the_match(engine, monkeypatch):
     assert count(engine, db.matches) == 1 and count(engine, db.players) == 10
 
 
+def test_match_still_missing_after_every_attempt_is_not_counted_known(engine, monkeypatch):
+    """Quatre conflits d'écriture de suite, et la partie toujours absente : elle était
+    comptée « déjà connue », donc perdue sans que rien ne le dise."""
+    match, timeline = simulated()
+    calls = []
+
+    def always_conflicting(*_args, **_kwargs):
+        calls.append(1)
+        raise IntegrityError("INSERT INTO players …", {}, Exception(1062, "Duplicate"))
+
+    monkeypatch.setattr(db, "save_match", always_conflicting)
+    result, new_players, _ = pipeline.store_match(engine, match, timeline, "GOLD",
+                                                  snowball=True)
+    assert result == pipeline.REJECTED and new_players == 0
+    assert len(calls) == pipeline.SAVE_ATTEMPTS and count(engine, db.matches) == 0
+
+
 def conflict(code, message):
     """Erreur telle que MySQL / MariaDB la renvoie pour un conflit entre deux transactions."""
     return OperationalError("INSERT INTO matches …", {}, Exception(code, message))
