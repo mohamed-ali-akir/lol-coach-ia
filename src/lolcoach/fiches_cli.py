@@ -111,6 +111,10 @@ def _cards_provider() -> GeminiProvider | CommandProvider:
     if choice == "gemini":
         return GeminiProvider(os.environ.get("LOLCOACH_FICHES_MODEL", "").strip()
                               or DEFAULT_GEMINI_MODEL)
+    if choice not in ("agy", "commande"):
+        # Une faute de frappe (« gemnii ») donnait « LOLCOACH_FICHES_CMD est vide », sans dire
+        # que le choix lui-même était inconnu.
+        raise AIError(f"LOLCOACH_FICHES inconnu : {choice!r} (gemini, agy ou commande)")
     template = os.environ.get("LOLCOACH_FICHES_CMD", "").strip()
     if choice == "agy":
         template = template or PRESETS["agy"]["vision"]

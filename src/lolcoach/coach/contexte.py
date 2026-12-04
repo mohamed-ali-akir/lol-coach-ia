@@ -113,7 +113,9 @@ def coaching_context(coach: Coach, puuid: str, match_id: str | None = None,
         "catalogue": describe_for_ai(report.role),
     })
     cards, _ = load_cards()
-    themes = {BY_CODE[e["code"]].theme for e in errors if e["code"] in BY_CODE}
+    # Comme pour "erreurs_reperees" : une erreur contestée ne choisit pas les fiches.
+    themes = {BY_CODE[e["code"]].theme for e in errors
+              if e["code"] in BY_CODE and e["confirmed"] is not False}
     context["fiches"] = [c.as_dict() for c in pick_cards(cards, report, themes)]
     # Build du patch en cours (OP.GG) : il prime sur les builds écrits dans les fiches.
     build, reason = opgg.champion_build(report.champion, report.role)

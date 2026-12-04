@@ -124,8 +124,13 @@ def progression(engine: Engine, puuid: str) -> Progression:
         situations = conn.execute(
             select(sit.c.match_id, sit.c.type, sit.c.ts_ms, sit.c.source)
             .where(sit.c.puuid == puuid, sit.c.match_id.in_(games))).all()
+        # La minute de la situation de chaque erreur : une mort avant un objectif est datée
+        # de la mort, jusqu'à 90 s avant l'objectif, et cet objectif même comptait comme une
+        # situation propre « depuis la dernière erreur ».
         errors = conn.execute(
-            select(occ.c.match_id, occ.c.code, occ.c.ts_ms)
+            select(occ.c.match_id, occ.c.code, occ.c.ts_ms,
+                   sit.c.ts_ms.label("situation_ts"))
+            .select_from(occ.outerjoin(sit, occ.c.situation_id == sit.c.id))
             .where(occ.c.puuid == puuid, occ.c.match_id.in_(games),
                    (occ.c.confirmed.is_(None)) | (occ.c.confirmed.is_(True)))).all()
 
@@ -143,7 +148,8 @@ def progression(engine: Engine, puuid: str) -> Progression:
     errors_by_code: dict[str, list[tuple[int, int, str, int | None]]] = defaultdict(list)
     for err in errors:
         if err.code in BY_CODE:
-            errors_by_code[err.code].append((rank[err.match_id], -(err.ts_ms or 0),
+            moment = err.situation_ts if err.situation_ts is not None else err.ts_ms
+            errors_by_code[err.code].append((rank[err.match_id], -(moment or 0),
                                              err.match_id, err.ts_ms))
 
     trends = []

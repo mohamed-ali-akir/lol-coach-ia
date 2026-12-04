@@ -178,6 +178,11 @@ class Benchmarks:
                 groups[str(key)] = {"n": int(group["n"]), "metrics": metrics, "means": means}
             importance = {str(role): {str(m): float(w) for m, w in weights.items()}
                           for role, weights in data["importance"].items()}
+            # Comme les quantiles : un poids NaN ou infini passait et faussait l'ordre des
+            # priorités du diagnostic.
+            if not all(np.isfinite(w) and w >= 0 for weights in importance.values()
+                       for w in weights.values()):
+                raise ValueError("poids incohérent")
             # Absente des fichiers de repères antérieurs : rien n'est alors exclu.
             stability = {str(key): Stability(float(s["rho"]), int(s["players"]))
                          for key, s in (data.get("stability") or {}).items()

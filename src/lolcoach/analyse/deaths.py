@@ -155,7 +155,8 @@ def classify_deaths(match: MatchData, pid: int) -> list[Death]:
     1. exécution : aucun champion n'a porté le coup fatal ;
     2. combat d'équipe : au moins 3 morts (les deux équipes) à moins de 15 s et de
        3 000 unités ;
-    3. gank subi : avant 15 min, au moins 2 adversaires dont leur jungler ;
+    3. gank subi : avant 15 min, au moins 2 adversaires dont leur jungler, sur un joueur
+       qui n'est pas lui-même jungler ;
     4. pris seul à plusieurs : au moins 2 adversaires et aucun allié à moins de 2 000 unités ;
     5. infériorité numérique : plus d'adversaires que d'alliés présents ;
     6. duel perdu : un seul adversaire et aucun allié à côté ;

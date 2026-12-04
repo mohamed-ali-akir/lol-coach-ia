@@ -157,21 +157,7 @@ L'API Claude n'a pas été appelée avec une vraie clé. Ce qui est vérifié : 
 - **Le rang d'une partie est approximatif** : c'est celui du joueur par lequel elle a été trouvée.
 - L'API de Riot ne dit rien des sorts ratés, du placement en combat ni de l'état des vagues. Un coach humain qui regarde la vidéo voit plus.
 - Il faut **au moins quelques centaines de parties** de ton rang pour des repères fiables, et 5 de tes parties à un rôle pour un diagnostic (30 pour une fiabilité « bonne »).
-
-### Ce qui a été vérifié, et ce qui ne l'a pas encore été
-
-| | État |
-|---|---|
-| Collecte, analyse, modèles, coach, API | vérifiés par les tests, sur SQLite et MariaDB, avec des **parties simulées** |
-| Tolérance au format réel de Riot (champs et événements en plus, cas limites documentés) | vérifiée par `tests/test_format_reel.py`, sur des réponses **reconstruites d'après la documentation** |
-| Connexion au vrai serveur de Riot et lecture de ses refus | vérifiée (clé invalide → message clair, rien n'est enregistré) |
-| Lecture de vraies parties avec une vraie clé | vérifiée : 1 659 parties classées EUW (Argent, Or, Platine) collectées et analysées sans erreur de format ([docs/QUALITE.md](docs/QUALITE.md)) |
-| Mot du coach avec un vrai modèle local (Ollama, `gemma3:4b` et `llama3.2`) | vérifié de bout en bout, LoL Companion compris ; mesures plus haut |
-| Mot du coach avec l'API Claude | requêtes et erreurs vérifiées à travers le vrai SDK, face à un serveur simulé ; **jamais appelée avec une vraie clé** |
-| Client LoL, Replay API, Gemini, `agy`, `claude -p` | vérifiés face à des réponses simulées, d'après la documentation de Riot (Replay API, League Director) et de la communauté (client), et le code des SDK ; **jamais lancés contre un vrai client LoL ni une vraie clé Gemini** : `lolcoach-auto verifier` est le premier test à faire |
-| Relais cloud → PC pour les fiches (`lolcoach-relais`) | aller-retour vérifié par le vrai GitHub avec une IA simulée ; `agy` lui-même jamais lancé ([connaissances/README.md](connaissances/README.md)) |
-| Zones de la carte (pathing) | approximation géométrique de la Faille, vérifiée sur de vraies positions : à 3-5 min, 81 à 85 % des laners sont classés dans leur lane, le reste étant en base ou en rivière ; à 1:00, 88 % des junglers dans leur jungle ([docs/QUALITE.md](docs/QUALITE.md)) |
-| Qualité des modèles sur de vraies parties | mesurée sur 1 659 parties : probabilité de victoire utile et bien calibrée (73,4 % contre 48,9 %), draft pas encore utile (non enregistré), statistiques du diagnostic stables chez un même joueur, mesure refaite à chaque entraînement ([docs/QUALITE.md](docs/QUALITE.md)). Un seul serveur (EUW) à ce jour |
+- **Ce qui a été vérifié** sur de vraies parties et avec de vrais services, et ce qui ne l'a pas encore été : [docs/QUALITE.md](docs/QUALITE.md#ce-qui-a-été-vérifié-et-ce-qui-ne-la-pas-encore-été).
 
 ## Sécurité et vie privée
 
@@ -196,25 +182,14 @@ python benchmarks/mesures.py   # temps de chaque étape, pour vérifier qu'une m
 LOLCOACH_TEST_DATABASE_URL=mysql+pymysql://utilisateur:motdepasse@localhost/ pytest -q
 ```
 
-La CI lance le style, les types et les tests sur Python 3.11 et 3.13, puis les tests sur MariaDB et avec les versions figées de `requirements-lock.txt`, et vérifie que le paquet installé fait tourner la démo. `benchmarks/mesures.py` se lance à la main.
-
-Le fonctionnement interne, les choix de conception et la marche à suivre pour faire évoluer le projet (nouvelle statistique, migration de la base, changement de l'API Riot) sont dans [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md). Les mesures de performance, les optimisations faites et celles volontairement écartées sont dans [docs/PERFORMANCES.md](docs/PERFORMANCES.md). La qualité mesurée sur de vraies parties, et les défauts qu'elles ont permis de corriger, sont dans [docs/QUALITE.md](docs/QUALITE.md).
+La CI lance le style, les types et les tests sur Python 3.11 et 3.13, puis les tests sur MariaDB et avec les versions figées de `requirements-lock.txt`, et vérifie que le paquet installé fait tourner la démo. `benchmarks/mesures.py` se lance à la main. Le fonctionnement interne, les choix de conception et la marche à suivre pour faire évoluer le projet (nouvelle statistique, migration de la base, changement de l'API Riot) sont dans [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md). Les mesures de performance, les optimisations faites et celles volontairement écartées sont dans [docs/PERFORMANCES.md](docs/PERFORMANCES.md). La qualité mesurée sur de vraies parties, et les défauts qu'elles ont permis de corriger, sont dans [docs/QUALITE.md](docs/QUALITE.md).
 
 Ordres de grandeur (1 500 parties simulées) : entraînement complet en 3 secondes, diagnostic en 34 ms au premier calcul puis moins d'une milliseconde, rapport d'une partie en 3 ms.
 
 ## Feuille de route
 
-- [x] Collecte des parties et des timelines (API Riot), archive brute
-- [x] Diagnostic par rang et par rôle, 3 priorités
-- [x] Probabilité de victoire et coût de chaque mort
-- [x] Rapport d'après-partie avec les minutes citées
-- [x] Objectifs suivis, API, onglet Coach dans LoL Companion
-- [x] Collecte MASTER, GRANDMASTER, CHALLENGER et références par champion
-- [x] Statistiques et rapport propres au jungler
-- [x] Suivi des erreurs d'une partie à l'autre (catalogue, situations, statuts)
-- [x] Serveur MCP (Claude Desktop, Claude Code) et skill `/analyse-game`
-- [x] Rapport automatique après chaque partie, captures du replay analysées par une IA
-- [x] Fiches de connaissances tirées de vidéos éducatives
+Déjà fait : collecte des parties et des timelines (API Riot), archive brute ; diagnostic par rang et par rôle, 3 priorités ; probabilité de victoire et coût de chaque mort ; rapport d'après-partie avec les minutes citées ; objectifs suivis, API, onglet Coach dans LoL Companion ; Collecte MASTER, GRANDMASTER, CHALLENGER et références par champion ; statistiques et rapport propres au jungler ; suivi des erreurs d'une partie à l'autre (catalogue, situations, statuts) ; Serveur MCP (Claude Desktop, Claude Code) et skill `/analyse-game` ; rapport automatique après chaque partie, captures du replay analysées par une IA ; fiches de connaissances tirées de vidéos éducatives.
+
 - [ ] Rôles, duos et contres dans le modèle de draft
 - [ ] Conseils avant la partie, pendant la sélection des champions
 - [ ] Analyse du mental : résultats après deux défaites, selon l'heure, selon la longueur de la session

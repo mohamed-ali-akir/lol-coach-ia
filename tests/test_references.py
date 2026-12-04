@@ -107,9 +107,12 @@ def test_compare_a_game_to_its_champion(filled, monkeypatch):
     assert report["minutes"][0]["minute"] == 3
     assert all(z["zone_joueur"] for z in report["zones"])
     assert refs.compare(references, match, jungler).champion == comparison.champion
-    laner = next(p for p, row in match.players.items() if row["position"] == "TOP")
-    lane_cmp = refs.compare(references, match, laner)
-    assert lane_cmp is None or all(g.series != "jungle_cs" for g in lane_cmp.gaps)
+    # Un laner AVEC une référence : sans elle, compare rend None et le test ne prouve rien.
+    lane_cmp = next(c for m in _matches(filled) for p, row in m.players.items()
+                    if row["position"] != "JUNGLE"
+                    and (c := refs.compare(references, m, p)) is not None)
+    assert lane_cmp.gaps
+    assert all(g.series != "jungle_cs" for g in lane_cmp.gaps)
 
 
 class ApexRiot:

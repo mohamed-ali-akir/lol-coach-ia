@@ -107,7 +107,7 @@ class CoachTools:
         }
 
     def synchroniser(self, joueur: str | None = None, parties: int = 5) -> dict[str, Any]:
-        """Télécharge les dernières parties classées du joueur depuis l'API Riot."""
+        """Télécharge les dernières parties du joueur (toutes files) depuis l'API Riot."""
         from lolcoach.archive import RawArchive
         from lolcoach.collecte import pipeline
         from lolcoach.riot import RiotClient
@@ -267,7 +267,7 @@ def build_server(tools: CoachTools) -> Any:
         server.add_tool(tool, name=name, description=description)
 
     register("etat", "État du coach : modèles entraînés, joueur par défaut, fiches.")
-    register("synchroniser", "Télécharge les dernières parties classées du joueur (API Riot) "
+    register("synchroniser", "Télécharge les dernières parties du joueur (API Riot) "
                              "et y repère les erreurs. À appeler après une partie.")
     register("dernieres_parties", "Liste des dernières parties du joueur.")
     register("rapport_partie", "Rapport factuel d'une partie (la dernière par défaut) : moments "

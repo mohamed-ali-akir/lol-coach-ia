@@ -225,7 +225,8 @@ def jungle_cs_diff(match: MatchData, pid: int, ts: int) -> float | None:
 
 
 def start_side(match: MatchData, pid: int) -> str | None:
-    """Côté de départ (« haut » ou « bas ») : moitié de la carte à la 2e photo."""
+    """Côté de départ (« haut » ou « bas ») : moitié de la carte sur la photo de 2:00
+    (indice 2 : la photo 0 est prise à 0:00)."""
     if not match.has_timeline or len(match.frame_ts) < 3:
         return None
     return side_of(float(match.x[2, pid]), float(match.y[2, pid]))

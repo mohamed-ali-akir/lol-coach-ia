@@ -283,3 +283,23 @@ def test_closed_client_still_gives_the_factual_report(monkeypatch):
                         seen.update(replay=replay, lcu=lcu))
     auto_cli.main(["partie", "--replay"])
     assert seen == {"replay": True, "lcu": None}
+
+
+def test_no_recent_game_message_does_not_say_ranked(monkeypatch):
+    """La synchronisation prend toutes les files (classées, normales, ARAM) : dire « aucune
+    partie classée » envoyait le joueur chercher un problème de file qui n'existe pas."""
+    from contextlib import nullcontext
+    from types import SimpleNamespace
+
+    from lolcoach import auto_cli
+
+    monkeypatch.setattr(auto_cli, "_riot_id", lambda: "Moi#EUW")
+    monkeypatch.setattr(auto_cli, "RiotClient", lambda *args: nullcontext())
+    monkeypatch.setattr(auto_cli.pipeline, "sync_player",
+                        lambda *args, **kwargs: ("puuid-moi", SimpleNamespace(saved=0)))
+    config = SimpleNamespace(archive_dir="", riot_api_key="k", platform="euw1", region="europe")
+    coach = SimpleNamespace(engine=None, matches=lambda puuid, count: [])
+    with pytest.raises(auto_cli.RiotError) as raised:
+        auto_cli._analyse(config, coach, None, False, None)
+    assert "Aucune partie trouvée" in str(raised.value)
+    assert "class" not in str(raised.value)

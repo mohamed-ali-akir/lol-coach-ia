@@ -151,10 +151,22 @@ LABELS = {
 }
 
 
+MIN_MATCHES = 300  # comme la démo de la CI : en dessous, pas de repères à entraîner
+
+
+def _match_count(text: str) -> int:
+    """Au moins MIN_MATCHES : avec moins, l'entraînement rendait une erreur à la place des
+    repères (AttributeError sur `.save`), et l'archive comptait 200 parties sans les avoir."""
+    value = int(text)
+    if value < MIN_MATCHES:
+        raise argparse.ArgumentTypeError(f"au moins {MIN_MATCHES} parties")
+    return value
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__,
                                      formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("--parties", type=int, default=1500)
+    parser.add_argument("--parties", type=_match_count, default=1500)
     parser.add_argument("--json", type=Path, help="écrire aussi les résultats dans ce fichier")
     parser.add_argument("--entrainement", type=Path, help=argparse.SUPPRESS)  # usage interne
     args = parser.parse_args()

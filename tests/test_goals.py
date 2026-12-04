@@ -169,3 +169,15 @@ def test_service_creates_goal_from_current_level(new_engine, demo):
     with pytest.raises(g.GoalError, match="précise-la"):
         coach.create_goal(DEMO_PUUID, "objective_participation")  # pas une priorité
     assert coach.drop_goal(DEMO_PUUID, goal_id)
+
+
+def test_goal_closed_while_proposing_does_not_hide_its_metric(small, demo):
+    """L'objectif clos pendant le calcul des propositions (fenêtre complète) était encore
+    rendu par evaluate_goals : sa statistique manquait aux propositions de ce même appel."""
+    engine, games = small
+    coach = Coach(engine, demo.models_dir)
+    chosen = coach.goal_proposals(DEMO_PUUID)[0]
+    g.create_goal(engine, DEMO_PUUID, chosen.metric, chosen.role, chosen.baseline,
+                  chosen.target, 3, now=before(games, 0))  # 3 parties jouées depuis : clos
+    assert chosen.metric in [p.metric for p in coach.goal_proposals(DEMO_PUUID)]
+    assert coach.goals(DEMO_PUUID) == []  # bien clos

@@ -35,6 +35,29 @@ def _summary(stats: pipeline.CollectStats) -> str:
     return text + "."
 
 
+def _positive(text: str) -> int:
+    """Entier d'au moins 1. Un nombre négatif devenait `LIMIT -1` (SQLite : aucune limite,
+    donc toute la file) ou coupait la liste par la fin (`--max -5`)."""
+    try:
+        value = int(text)
+    except ValueError:
+        raise argparse.ArgumentTypeError(f"nombre entier attendu : {text!r}") from None
+    if value < 1:
+        raise argparse.ArgumentTypeError(f"au moins 1 : {value}")
+    return value
+
+
+def _hours(text: str) -> float:
+    """Nombre d'heures positif et fini (« inf » levait OverflowError, non rattrapée)."""
+    try:
+        value = float(text)
+    except ValueError:
+        raise argparse.ArgumentTypeError(f"nombre d'heures attendu : {text!r}") from None
+    if not 0 <= value <= 24 * 365:
+        raise argparse.ArgumentTypeError(f"entre 0 et {24 * 365} heures : {text}")
+    return value
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="lolcoach-collecte", description=__doc__,
                                      formatter_class=argparse.RawDescriptionHelpFormatter)
@@ -53,23 +76,23 @@ def build_parser() -> argparse.ArgumentParser:
     p_classement.add_argument("palier", choices=pipeline.TIERS, type=str.upper)
     p_classement.add_argument("division", choices=pipeline.DIVISIONS, type=str.upper,
                               nargs="?", help="sans objet pour MASTER, GRANDMASTER, CHALLENGER")
-    p_classement.add_argument("--pages", type=int, default=1, help="~200 joueurs par page")
-    p_classement.add_argument("--max", type=int, dest="max_joueurs",
+    p_classement.add_argument("--pages", type=_positive, default=1, help="~200 joueurs par page")
+    p_classement.add_argument("--max", type=_positive, dest="max_joueurs",
                               help="MASTER et plus : garder les N meilleurs joueurs")
 
     p_parties = sub.add_parser("parties", help="télécharger les parties des joueurs en file")
-    p_parties.add_argument("--joueurs", type=int, default=10)
+    p_parties.add_argument("--joueurs", type=_positive, default=10)
     p_parties.add_argument("--par-joueur", type=int, default=20, choices=range(1, 101),
                            metavar="1-100")
     p_parties.add_argument("--boule-de-neige", action="store_true",
                            help="ajouter les autres joueurs de chaque partie à la file")
     p_parties.add_argument("--rang", choices=pipeline.TIERS, type=str.upper,
                            help="ne traiter que les joueurs de ce rang (ex. PLATINUM)")
-    p_parties.add_argument("--rafraichir-apres", type=float, metavar="HEURES",
+    p_parties.add_argument("--rafraichir-apres", type=_hours, metavar="HEURES",
                            help="reprendre aussi les joueurs traités il y a plus de N heures")
 
     p_completer = sub.add_parser("completer", help="télécharger les timelines manquantes")
-    p_completer.add_argument("--max", type=int, default=100)
+    p_completer.add_argument("--max", type=_positive, default=100)
 
     sub.add_parser("reimporter", help="reconstruire la base depuis l'archive, sans contacter Riot")
     return parser

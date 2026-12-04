@@ -204,3 +204,28 @@ def test_sync_refuses_a_puuid_other_than_the_default(tools, monkeypatch):
     monkeypatch.setenv("LOLCOACH_RIOT_ID", "Defaut#EUW")
     with pytest.raises(ValueError, match="Riot ID"):
         tools.synchroniser("autre-puuid")
+
+
+def test_contested_error_does_not_choose_the_cards(monkeypatch):
+    """Une erreur contestée par le joueur est retirée des erreurs données à l'IA : elle ne doit
+    pas non plus faire remonter les fiches de son thème."""
+    from types import SimpleNamespace
+
+    from lolcoach.coach import contexte
+
+    seen = {}
+    monkeypatch.setattr(contexte.tracking, "match_errors", lambda engine, puuid, match_id: [
+        {"code": "MORT_ISOLEE", "confirmed": False}, {"code": "MORT_SANS_VISION",
+                                                       "confirmed": None}])
+    monkeypatch.setattr(contexte.tracking, "notes", lambda engine, puuid, match_id: [])
+    monkeypatch.setattr(contexte, "error_row", lambda row: row)
+    monkeypatch.setattr(contexte, "report_facts", lambda report: {})
+    monkeypatch.setattr(contexte, "load_cards", lambda: ([], []))
+    monkeypatch.setattr(contexte, "pick_cards",
+                        lambda cards, report, themes: seen.update(themes=themes) or [])
+    monkeypatch.setattr(contexte.opgg, "champion_build", lambda champion, role: ({}, None))
+    report = SimpleNamespace(match_id="EUW1_1", role="MIDDLE", champion="Ahri")
+    coach = SimpleNamespace(engine=None, progression=lambda puuid: SimpleNamespace(
+        games=0, trends=[]))
+    contexte.coaching_context(coach, "moi", computed=SimpleNamespace(report=report, text=""))
+    assert seen["themes"] == {contexte.BY_CODE["MORT_SANS_VISION"].theme}

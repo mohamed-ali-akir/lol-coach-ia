@@ -54,7 +54,10 @@ def parse_clock(value: str | int | float | None) -> int | None:
     if isinstance(value, bool):
         raise TrackingError(f"minute invalide : {value!r}")
     if isinstance(value, int | float):
-        seconds = float(value)
+        try:
+            seconds = float(value)
+        except OverflowError:  # entier JSON géant (10**400) écrit par une IA
+            raise TrackingError("minute hors partie : nombre trop grand") from None
     else:
         found = _CLOCK_RE.match(str(value))
         if not found:
@@ -211,8 +214,10 @@ def record_ai_analysis(engine: Engine, puuid: str, match_id: str, source: str,
             ts = parse_clock(raw.get("minute"))
             confidence = raw.get("confiance")
             confidence = None if confidence is None else float(confidence)
-        except (TrackingError, TypeError, ValueError) as exc:
-            record.ignored.append(f"{code} : {exc}")
+        # OverflowError : « confiance » en entier géant ; elle n'est ni TypeError ni ValueError,
+        # et arrêtait la surveillance des parties.
+        except (TrackingError, TypeError, ValueError, OverflowError) as exc:
+            record.ignored.append(f"{code} : {str(exc)[:80]}")
             return None
         if confidence is not None and not 0.0 <= confidence <= 1.0:
             record.ignored.append(f"{code} : confiance hors de 0 à 1")

@@ -19,7 +19,12 @@ dependencies = [
 
 [project.optional-dependencies]
 mysql = ["pymysql>=1.1"]
-api = ["fastapi>=0.110", "uvicorn>=0.29"]
+api = [
+    "fastapi>=0.110",
+    "uvicorn>=0.29",
+    # opentelemetry-api 1.46 casse FastAPI 0.165 (get_logger : TypeError, toutes les requêtes en 500).
+    "opentelemetry-api<1.46",
+]
 claude = ["anthropic>=2.12"]
 mcp = ["mcp>=2.3,<3"]
 gemini = ["google-genai>=3.6"]
@@ -29,6 +34,8 @@ dev = [
     "mypy>=1.10",
     "fastapi>=0.110",
     "uvicorn>=0.29",
+    # opentelemetry-api 1.46 casse FastAPI 0.165 (get_logger : TypeError, toutes les requêtes en 500).
+    "opentelemetry-api<1.46",
     "anthropic>=2.12",
     "pymysql>=1.1",
     "mcp>=2.3,<3",

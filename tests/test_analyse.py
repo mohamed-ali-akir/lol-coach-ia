@@ -172,6 +172,19 @@ def test_benchmarks_json_round_trip_and_validation(demo, tmp_path):
         bm.Benchmarks.load(path)
 
 
+@pytest.mark.parametrize("weight", [float("nan"), float("inf"), -0.5])
+def test_benchmarks_with_a_broken_weight_are_refused(demo, tmp_path, weight):
+    path = tmp_path / "reperes.json"
+    demo.benchmarks.save(path)
+    data = json.loads(path.read_text(encoding="utf-8"))
+    role = next(iter(data["importance"]))
+    metric = next(iter(data["importance"][role]))
+    data["importance"][role][metric] = weight  # json lit NaN et Infinity sans broncher
+    path.write_text(json.dumps(data), encoding="utf-8")
+    with pytest.raises(ArtifactError, match="poids incohérent"):
+        bm.Benchmarks.load(path)
+
+
 def test_too_few_games_give_no_benchmarks():
     match = make_data()
     games = [mt.compute_game(match, pid) for pid in range(1, 11)]
@@ -365,6 +378,27 @@ def test_stability_reads_each_match_once(engine):
     assert len(selects) <= 6, selects  # liste des parties + un lot de parties
     # La liste des parties ne lit que les joueurs demandés, pas tous les joueurs classés.
     assert "participants.puuid IN" in selects[0], selects[0]
+
+
+def test_stability_ignores_normal_games(engine):
+    """Les repères sont appris sur la classée solo seulement : la mesure de stabilité qui les
+    juge mélangeait les normales du joueur, collectées pour ses rapports."""
+    from sqlalchemy import select
+
+    from lolcoach.analyse import stability
+    from lolcoach.demo import DEMO_PUUID, fill_demo_database
+
+    fill_demo_database(engine, n_matches=60, seed=5)
+    with engine.begin() as conn:
+        db.set_player_rank(conn, DEMO_PUUID, "GOLD", "I")
+        mine = conn.execute(select(db.participants.c.match_id)
+                            .where(db.participants.c.puuid == DEMO_PUUID)).scalars().all()
+        normals = set(mine[:2])
+        conn.execute(db.matches.update().where(db.matches.c.match_id.in_(normals))
+                     .values(queue_id=400))  # normale draft
+    games = stability.tracked_games(engine, [DEMO_PUUID], 100)[DEMO_PUUID]
+    assert len(games) == len(mine) - 2
+    assert not normals & {g.match_id for g in games}
 
 
 def test_spearman_handles_ties():
