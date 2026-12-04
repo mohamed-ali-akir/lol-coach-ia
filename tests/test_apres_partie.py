@@ -8,7 +8,7 @@ import pytest
 
 from lolcoach import apres_partie, fiches_cli
 from lolcoach.client_lol.lcu import Lockfile
-from lolcoach.client_lol.replay import Capture, Moment
+from lolcoach.client_lol.replay import Capture, Moment, ReplayError
 from lolcoach.coach.service import Coach
 from lolcoach.config import ConfigError
 from lolcoach.connaissances import load_cards
@@ -346,6 +346,12 @@ def test_capture_moments_flow(tmp_path, monkeypatch):
         apres_partie.capture_moments(Lcu(), 7, [Moment(65_000, "mort")], "Ahri", tmp_path,
                                      replay_factory=Replay)
     assert killed == [99]
+    # Le jeu qui ne répond plus au moment de le fermer ne fait pas perdre les captures.
+    lost = Replay()
+    lost.game_process_id = lambda: (_ for _ in ()).throw(ReplayError("plus de réponse"))
+    captures = apres_partie.capture_moments(Lcu(), 7, [Moment(65_000, "mort")], "Ahri",
+                                            tmp_path, replay_factory=lambda: lost)
+    assert [c.folder.name for c in captures] == ["01m05s"] and killed == [99]
     busy = Lcu()
     busy.phase = "Lobby"
     with pytest.raises(apres_partie.LcuError, match="occupé"):

@@ -143,7 +143,12 @@ def capture_moments(lcu: LcuClient, game_id: int, moments: list[Moment], champio
         for moment in moments:
             name = f"{moment.ts_ms // 60_000:02d}m{moment.ts_ms // 1000 % 60:02d}s"
             captures.append(replay.capture(moment, folder / name, champion, length))
-        pid = replay.game_process_id() if close else None
+        try:
+            pid = replay.game_process_id() if close else None
+        except ReplayError as exc:
+            # Les captures sont déjà faites : ne pas les perdre pour un replay resté ouvert.
+            log.warning("replay laissé ouvert : processus du jeu introuvable (%s)", exc)
+            pid = None
     if pid:
         executable = process_name(pid)
         if executable is None or executable.lower() not in GAME_PROCESS_NAMES:
