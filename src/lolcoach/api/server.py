@@ -125,6 +125,10 @@ def main(argv: list[str] | None = None) -> None:
     try:
         port = int(os.environ.get("LOLCOACH_API_PORT", DEFAULT_PORT))
         per_hour = int(os.environ.get("LOLCOACH_LLM_MAX_PER_HOUR", "20"))
+        if not 0 < port < 65536:
+            raise ValueError(f"LOLCOACH_API_PORT hors de 1-65535 : {port}")
+        if per_hour < 0:
+            raise ValueError(f"LOLCOACH_LLM_MAX_PER_HOUR négatif : {per_hour}")
         config = load_config(require_key=False)
         provider = provider_from_env()
     except (ValueError, ConfigError, LLMError) as exc:
