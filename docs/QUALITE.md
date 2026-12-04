@@ -110,6 +110,21 @@ Le « reste » correspond à ce qui se passe vraiment : retours à la base, bali
 | Priorité possible sur une statistique instable | stabilité mesurée à chaque entraînement ; une statistique instable n'est jamais une priorité |
 | La file de joueurs mélangeait les rangs | option `lolcoach-collecte parties --rang` |
 
+## Ce qui a été vérifié, et ce qui ne l'a pas encore été
+
+| | État |
+|---|---|
+| Collecte, analyse, modèles, coach, API | vérifiés par les tests, sur SQLite et MariaDB, avec des **parties simulées** |
+| Tolérance au format réel de Riot (champs et événements en plus, cas limites documentés) | vérifiée par `tests/test_format_reel.py`, sur des réponses **reconstruites d'après la documentation** |
+| Connexion au vrai serveur de Riot et lecture de ses refus | vérifiée (clé invalide → message clair, rien n'est enregistré) |
+| Lecture de vraies parties avec une vraie clé | vérifiée : 1 659 parties classées EUW (Argent, Or, Platine) collectées et analysées sans erreur de format (plus haut) |
+| Mot du coach avec un vrai modèle local (Ollama, `gemma3:4b` et `llama3.2`) | vérifié de bout en bout, LoL Companion compris ; mesures dans le [README](../README.md) |
+| Mot du coach avec l'API Claude | requêtes et erreurs vérifiées à travers le vrai SDK, face à un serveur simulé ; **jamais appelée avec une vraie clé** |
+| Client LoL, Replay API, Gemini, `agy`, `claude -p` | vérifiés face à des réponses simulées, d'après la documentation de Riot (Replay API, League Director) et de la communauté (client), et le code des SDK ; **jamais lancés contre un vrai client LoL ni une vraie clé Gemini** : `lolcoach-auto verifier` est le premier test à faire |
+| Relais cloud → PC pour les fiches (`lolcoach-relais`) | aller-retour vérifié par le vrai GitHub avec une IA simulée ; `agy` lui-même jamais lancé ([connaissances/README.md](../connaissances/README.md)) |
+| Zones de la carte (pathing) | approximation géométrique de la Faille, vérifiée sur de vraies positions : à 3-5 min, 81 à 85 % des laners sont classés dans leur lane, le reste étant en base ou en rivière ; à 1:00, 88 % des junglers dans leur jungle (plus haut) |
+| Qualité des modèles sur de vraies parties | mesurée sur 1 659 parties : probabilité de victoire utile et bien calibrée (73,4 % contre 48,9 %), draft pas encore utile (non enregistré), statistiques du diagnostic stables chez un même joueur, mesure refaite à chaque entraînement (plus haut). Un seul serveur (EUW) à ce jour |
+
 ## Limites de cette évaluation
 
 - Trois rangs (Argent, Or, Platine), un seul serveur (EUW). Les autres rangs se replient sur « tous rangs confondus » tant qu'ils n'ont pas été collectés (`lolcoach-collecte classement <RANG> <DIVISION>`, puis `parties --rang <RANG>`).
