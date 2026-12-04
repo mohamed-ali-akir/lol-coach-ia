@@ -225,7 +225,14 @@ def create_app(
     app.add_exception_handler(DiagnosticError, error(409))
     app.add_exception_handler(ReportError, error(404))
     app.add_exception_handler(GoalError, error(400))
-    app.add_exception_handler(ArtifactError, error(503))
+    def artifact_error(_request: Request, exc: Exception) -> JSONResponse:
+        # Le message d'ArtifactError contient le chemin des modèles sur le serveur : il va
+        # au journal, et le client reçoit un message fixe.
+        log.error("Modèles indisponibles : %s", exc)
+        return JSONResponse({"detail": "Modèles indisponibles sur le serveur : lancer "
+                                       "lolcoach-entrainer."}, status_code=503)
+
+    app.add_exception_handler(ArtifactError, artifact_error)
     app.add_exception_handler(RiotNotFound, lambda r, e: JSONResponse(
         {"detail": "Joueur introuvable chez Riot."}, status_code=404))
     app.add_exception_handler(RiotAuthError, error(502))
