@@ -353,3 +353,19 @@ def test_ai_cannot_record_rule_errors(engine):
     record = store.record_ai_analysis(engine, "p2", "EUW1_1", "gemini", payload)
     assert record.errors == 1 and "MORT_ISOLEE" in record.ignored[0]
     assert [e["code"] for e in store.match_errors(engine, "p2", "EUW1_1")] == ["JGL_FACECHECK"]
+
+
+def test_ai_giant_numbers_are_ignored_not_raised(engine):
+    """Un entier JSON géant dans « minute » ou « confiance » levait OverflowError (float), que
+    ni l'enregistrement ni la surveillance des parties n'attendent : elle s'arrêtait."""
+    import json
+
+    _add_game(engine, "EUW1_1", 0)
+    payload = json.loads('{"moments": [{"minute": 1' + "0" * 400 + ', "erreurs": []},'
+                         '{"minute": "3:00", "erreurs": [{"code": "JGL_GANK_SANS_PRIO",'
+                         '"confiance": 1' + "0" * 400 + '}]}],'
+                         '"erreurs": [{"code": "JGL_FACECHECK", "minute": 1' + "0" * 400 + '}]}')
+    record = store.record_ai_analysis(engine, "p2", "EUW1_1", "gemini", payload)
+    assert (record.errors, record.situations, len(record.ignored)) == (0, 1, 3)
+    with pytest.raises(store.TrackingError, match="hors partie"):
+        store.parse_clock(10 ** 400)
