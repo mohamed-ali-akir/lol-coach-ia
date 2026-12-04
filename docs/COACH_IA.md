@@ -91,8 +91,10 @@ lolcoach-auto surveiller --replay    # laisse tourner pendant que tu joues
 2. les erreurs du catalogue sont repérées dans la timeline, les moments clés choisis (morts les
    plus coûteuses, objectifs perdus, autres erreurs datées ; 6 au plus) ;
 3. avec `--replay` : le replay est téléchargé et ouvert, chaque moment est enregistré en images
-   (1 par seconde, de 20 s avant à 8 s après, caméra sur ton champion, brouillard de guerre de
-   ton équipe), puis le jeu est refermé. Ne touche pas au clavier pendant ce temps ;
+   (1 par seconde, de 20 s avant à 8 s après ; des moments à moins de 30 s les uns des autres
+   sont enregistrés d'un seul tenant, du premier au dernier), caméra sur ton champion,
+   brouillard de guerre de ton équipe, puis le jeu est refermé. Ne touche pas au clavier pendant
+   ce temps ;
 4. l'IA de vision regarde les images et relève les erreurs (codes du catalogue seulement) ;
 5. l'IA de rédaction écrit le rapport : `donnees/rapports/<partie>.md`, et en base.
 

@@ -76,7 +76,7 @@ Un fichier `pickle` exécute du code à l'ouverture et n'est relisible qu'avec l
 `analyse/report.py` ne produit que des données vérifiables. `coach/redaction.py` les met en phrases, de façon entièrement déterminée : mêmes données, même texte. Un modèle de langage peut y ajouter « le mot du coach », quelques phrases placées après ce texte (`coach/llm.py`), sous trois garde-fous :
 
 1. il ne reçoit que le texte factuel, sans pseudo ni donnée brute ; le nom du champion est nettoyé ;
-2. son message est rejeté s'il dépasse une centaine de mots ou contient un nombre ou une minute absents du texte factuel (signe compris), des chiffres regroupés autrement, une évolution « de X % à Y % » qui n'existe pas dans ce sens, ou un lien ;
+2. son message est rejeté s'il dépasse 700 caractères (une centaine de mots) ou contient un nombre ou une minute absents du texte factuel (signe compris ; les petits nombres de 0 à 5 sont libres), des chiffres regroupés autrement, une évolution « de X % à Y % » qui n'existe pas dans ce sens, ou un lien ;
 3. toute panne, tout refus ou tout rejet rend le texte factuel seul.
 
 Le modèle ne réécrit jamais le rapport. Ce choix vient d'un essai avec de vrais modèles locaux : chargé de réécrire tout le rapport, un modèle de 3 milliards de paramètres était rejeté une fois sur deux et, quand il passait, pouvait écrire un contresens sans aucun chiffre faux. Une vérification automatique sait contrôler des chiffres, pas le sens d'une phrase : les faits restent donc hors de portée du modèle, et son message, court, est affiché à côté d'eux. L'essai a aussi montré qu'un exemple chiffré dans la consigne finit recopié dans la réponse : la consigne n'en contient plus (un test le vérifie).
@@ -189,7 +189,7 @@ Aucune bibliothèque Python pour l'API Riot n'atteint ce seuil (Cassiopeia : 581
 
 Même en local, une API sans protection est exposée : n'importe quelle page web ouverte dans le navigateur peut envoyer des requêtes à `http://127.0.0.1`. D'où :
 
-- un jeton exigé sur toutes les routes sauf `/health`, comparé en temps constant ; s'il n'est pas fourni, il est généré et rangé dans un fichier lisible par l'utilisateur seul ;
+- un jeton exigé sur toutes les routes sauf `/health` (et `/docs`, `/openapi.json` avec `--docs`), comparé en temps constant ; s'il n'est pas fourni, il est généré et rangé dans un fichier lisible par l'utilisateur seul ;
 - le jeton, l'en-tête `Host` et la taille (16 Ko) sont vérifiés **avant la lecture du corps** de la requête, par un filtre placé devant toute l'application : sans jeton, on ne peut ni faire analyser du JSON ni remplir la mémoire du serveur ;
 - la vérification de l'en-tête `Host` (attaque par « DNS rebinding »), IPv6 compris ; hors du PC, les noms acceptés sont à déclarer (`LOLCOACH_API_ALLOWED_HOSTS`) ;
 - aucune autorisation CORS ;

@@ -396,10 +396,13 @@ class ClaudeTextProvider:
         from lolcoach.coach.llm import LLMError
 
         try:
-            return self._provider.complete(
+            text = self._provider.complete(
                 "Tu es un coach League of Legends exigeant et bienveillant.", prompt).strip()
         except LLMError as exc:
             raise AIError(str(exc)) from exc
+        if not text:  # comme les autres rédacteurs : le rapport factuel est alors gardé
+            raise AIError(f"{self.name} a renvoyé une réponse vide")
+        return text
 
 
 # --- Choix par variables d'environnement ---

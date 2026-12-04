@@ -177,6 +177,8 @@ def test_prompts_mention_catalogue_and_data():
     prompt = vision_prompt(Moment(600_000, "mort coûteuse"), "LeeSin", "JUNGLE", {"kda": [1, 2]})
     assert "10:00" in prompt and "JGL_GANK_SANS_PRIO" in prompt and "mort coûteuse" in prompt
     assert "OBJ_ABSENT" not in prompt  # repérée par règle, pas par l'IA
+    grouped = vision_prompt(Moment(600_000, "mort", last_ms=625_000), "LeeSin", "JUNGLE", {})
+    assert "avant\n10:00 à 8 secondes après 10:25" in grouped  # tout le groupe est annoncé
     assert '"kda"' in report_prompt({"kda": [1, 2]})
     assert "https://youtu.be/x" in cards_prompt("JUNGLE", "https://youtu.be/x")
 
@@ -356,3 +358,15 @@ def test_every_agy_entry_point_gets_the_neon_models(monkeypatch):
         assert provider._models == ("gemini-4-neon-high", "gemini-4-neon-medium")
     monkeypatch.setenv("LOLCOACH_FICHES_MODEL", "gemini-4-neon-low")
     assert fiches_cli._cards_provider()._models == ("gemini-4-neon-low",)
+
+
+def test_claude_writer_refuses_an_empty_answer():
+    """Une réponse de l'API Claude sans bloc de texte donnait un rapport vide : save_report le
+    refusait, et même le rapport factuel était perdu (les autres rédacteurs lèvent AIError)."""
+    from types import SimpleNamespace
+
+    writer = object.__new__(f.ClaudeTextProvider)
+    writer._provider = SimpleNamespace(complete=lambda system, user: "  \n")
+    writer.name = "claude:test"
+    with pytest.raises(f.AIError, match="vide"):
+        writer.write("Rédige")

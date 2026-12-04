@@ -7,7 +7,7 @@ Un coach pour League of Legends qui repose sur **des modèles entraînés maison
 
 Il fait ce que fait un coach :
 
-1. **Il diagnostique** : tes statistiques comparées à celles des joueurs de ton rang et de ton rôle, et **3 priorités au plus**, une par thème (farm, phase de lane, survie, vision, jeu en équipe, combat). Un retard ne devient une priorité que s'il est net et qu'il ne peut guère venir du hasard : un joueur dans la moyenne n'en reçoit en général aucune.
+1. **Il diagnostique** : tes statistiques comparées à celles des joueurs de ton rang et de ton rôle, et **3 priorités au plus**, une par thème (farm, phase de lane, survie, vision, jeu en équipe, combat, jungle). Un retard ne devient une priorité que s'il est net et qu'il ne peut guère venir du hasard : un joueur dans la moyenne n'en reçoit en général aucune.
 2. **Il montre les moments clés** : chaque mort est classée (pris seul à plusieurs, gank, duel perdu…) et chiffrée en points de probabilité de victoire, **à la minute près**.
 3. **Il donne un conseil et un exercice** pour chaque point faible.
 4. **Il fixe des objectifs** (« 5,3 de farm par minute sur tes 10 prochaines parties ») et vérifie s'ils sont tenus.
@@ -128,7 +128,7 @@ Tout fonctionne sans : le texte de base est complet et gratuit. Avec `--ia`, un 
 | `ollama` | gratuit | modèle local, [Ollama](https://ollama.com) doit tourner sur ton PC ; modèle par défaut `gemma3:4b` (`ollama pull gemma3:4b`, 3,3 Go) |
 | `claude` | payant | `pip install -e ".[claude]"` et `ANTHROPIC_API_KEY` ; modèle par défaut `claude-opus-5-5`, `LOLCOACH_LLM_MODEL=claude-haiku-5-5` coûte bien moins cher |
 
-Garde-fou : le modèle ne reçoit que le texte factuel, et son message est rejeté s'il est trop long ou contient **un seul nombre ou une seule minute absents des faits** (signe compris), des chiffres regroupés autrement, une évolution « de X % à Y % » inversée, ou un lien. En cas de rejet ou de panne, tu obtiens le texte de base seul.
+Garde-fou : le modèle ne reçoit que le texte factuel, et son message est rejeté s'il est trop long ou contient **un seul nombre ou une seule minute absents des faits** (signe compris ; seuls les petits nombres de 0 à 5, comme « 2 ou 3 conseils », sont libres), des chiffres regroupés autrement, une évolution « de X % à Y % » inversée, ou un lien. En cas de rejet ou de panne, tu obtiens le texte de base seul.
 
 Essai avec de vrais modèles locaux (Ollama 0.40, processeur seul à 4 cœurs, 12 textes de la démo) :
 
@@ -177,7 +177,7 @@ L'API Claude n'a pas été appelée avec une vraie clé. Ce qui est vérifié : 
 
 - La clé Riot et la clé du modèle de langage restent dans `.env`, jamais dans Git ni dans les journaux.
 - La base ne contient **aucun pseudo** : les joueurs sont désignés par l'identifiant opaque de Riot (puuid).
-- L'API n'écoute que sur ton PC, exige un jeton sur toutes ses routes sauf `/health` (et `/docs` avec `--docs`) et le vérifie **avant de lire le corps de la requête** (limité à 16 Ko), vérifie l'en-tête `Host`, n'autorise aucun site web à lire ses réponses, et plafonne les réécritures payantes par heure.
+- L'API n'écoute que sur ton PC, exige un jeton sur toutes ses routes sauf `/health` (et `/docs` et `/openapi.json` avec `--docs`) et le vérifie **avant de lire le corps de la requête** (limité à 16 Ko), vérifie l'en-tête `Host`, n'autorise aucun site web à lire ses réponses, et plafonne les réécritures payantes par heure.
 - Les modèles sont des fichiers **JSON** : pas de fichier binaire exécutable à l'ouverture (pickle).
 - Tout ce qui vient de l'extérieur (réponses de Riot, du modèle de langage, requêtes HTTP) est validé avant usage.
 - Le client LoL et le replay ne sont contactés que sur `127.0.0.1`, avec le seul certificat racine de Riot (fourni) ; les IA en ligne de commande sont lancées sans interpréteur de commandes, la consigne en un seul argument (Claude Code n'y a que l'outil de lecture de fichiers, et les données de la consigne sont balisées comme données, pas comme consignes) ; leurs réponses n'entrent en base qu'une fois validées (codes du catalogue, minutes, confiance, textes bornés).

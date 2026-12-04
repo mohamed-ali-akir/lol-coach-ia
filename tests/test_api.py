@@ -211,6 +211,7 @@ def test_business_errors_have_clear_messages(client, demo, tmp_path):
     untrained = make_client(Coach(demo.engine, tmp_path / "vide"))
     response = untrained.get(f"/players/{DEMO_PUUID}/diagnostic", headers=AUTH)
     assert response.status_code == 503 and "lolcoach-entrainer" in response.json()["detail"]
+    assert "vide" not in response.json()["detail"]  # pas de chemin du serveur
     # Sans modèles, le rapport reste disponible, simplement moins riche.
     assert untrained.get(f"/players/{DEMO_PUUID}/report", headers=AUTH).status_code == 200
 

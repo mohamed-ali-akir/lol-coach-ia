@@ -414,8 +414,13 @@ def backfill_timelines(
     # zéro à chaque fois, et une panne de Riot faisait tenter les `limit` parties une à une.
     failed = 0
     for match_id, tier in todo:
-        errors_before = stats.errors
+        errors_before, rejected_before = stats.errors, stats.rejected
         _collect_ids(client, engine, archive, [match_id], tier, stats, replace=True)
+        if stats.rejected > rejected_before:
+            # Partie en 404 (ou devenue illisible) : sans ce compte, elle restait en tête de
+            # file à chaque passage, comme une timeline absente avant MAX_TIMELINE_ABSENCES.
+            with engine.begin() as conn:
+                db.count_timeline_absence(conn, match_id)
         failed = failed + 1 if stats.errors > errors_before else 0
         if failed >= MAX_CONSECUTIVE_ERRORS:
             raise RiotError("Trop d'erreurs à la suite : complément interrompu.")

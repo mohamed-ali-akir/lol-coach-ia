@@ -392,3 +392,12 @@ def test_cards_with_badly_typed_champions(tmp_path):
     ]}
     cards = fiches_cli.cards_from_answer(answer, "youtube:abc", "JUNGLE", set())
     assert [c.champions for c in cards] == [[], [], ["Lee Sin"]]
+
+
+def test_importing_a_file_that_is_not_utf8_gives_a_clear_error(tmp_path, monkeypatch):
+    """Une réponse enregistrée en cp1252 (Bloc-notes) finissait sur une trace Python."""
+    monkeypatch.setenv("LOLCOACH_KNOWLEDGE_DIR", str(tmp_path / "connaissances"))
+    reply = tmp_path / "reponse.json"
+    reply.write_bytes('{"fiches": [{"titre": "Préparer"}]}'.encode("cp1252"))
+    with pytest.raises(SystemExit, match="Erreur"):
+        fiches_cli.main(["importer", str(reply)])

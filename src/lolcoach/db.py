@@ -534,6 +534,12 @@ def remove_pending(conn: Connection, match_id: str) -> None:
     conn.execute(delete(pending_matches).where(pending_matches.c.match_id == match_id))
 
 
+def count_timeline_absence(conn: Connection, match_id: str) -> None:
+    """La partie elle-même est introuvable chez Riot : comptée comme une timeline absente."""
+    conn.execute(matches.update().where(matches.c.match_id == match_id)
+                 .values(timeline_absences=matches.c.timeline_absences + 1))
+
+
 def matches_without_timeline(conn: Connection, limit: int) -> list[tuple[str, str | None]]:
     query = (
         select(matches.c.match_id, matches.c.tier)

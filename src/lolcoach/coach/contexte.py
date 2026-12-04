@@ -32,7 +32,11 @@ def pick_cards(cards: list[Card], report: MatchReport, error_themes: set[str],
     a mal tourné (erreurs repérées, statistiques faibles), et à chaque niveau celles du
     champion avant les générales. Le choix porte sur TOUTES les fiches : prendre d'abord les
     12 premières puis les trier laissait de côté la fiche utile dès qu'il y en avait plus."""
-    themes = set(error_themes)
+    # Les erreurs du catalogue ont des thèmes de statistiques (« survie », « jungle ») qu'aucune
+    # fiche ne porte : ils passent par la même correspondance que les statistiques faibles.
+    themes: set[str] = set()
+    for theme in error_themes:
+        themes.update(FAMILY_THEMES.get(theme, (theme,)))
     for line in report.weaknesses:
         themes.update(FAMILY_THEMES.get(FAMILY_OF.get(line.metric, ""), ()))
     candidates = search(cards, role=report.role, champion=report.champion, limit=len(cards))

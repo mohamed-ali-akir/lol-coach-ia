@@ -289,3 +289,12 @@ def test_unexpected_response_shape_is_a_riot_error():
         as_dict.match_ids(PUUID)
     mixed = make_client(lambda request: httpx.Response(200, json=["EUW1_1", 42, None]))
     assert mixed.match_ids(PUUID) == ["EUW1_1"]  # les éléments inattendus sont écartés
+
+
+def test_puuid_longer_than_the_column_is_refused():
+    """La colonne `puuid` fait 78 caractères : un identifiant plus long ne peut pas être écrit."""
+    from lolcoach.riot import validate_puuid
+
+    assert validate_puuid("a" * 78) == "a" * 78
+    with pytest.raises(ValueError):
+        validate_puuid("a" * 79)

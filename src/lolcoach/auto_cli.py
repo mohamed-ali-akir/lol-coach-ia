@@ -81,10 +81,14 @@ def _analyse(config: Config, coach: Coach, match_id: str | None, replay: bool,
         print(f"Attention : {warning}")
 
 
-def _lcu() -> LcuClient:
+def _lcu() -> LcuClient | None:
+    """Client LoL pour ouvrir le replay. Fermé : None, et l'analyse se fait sans replay
+    (after_game le note) au lieu de s'arrêter sans même le rapport factuel."""
     lockfile = read_lockfile()
     if lockfile is None:
-        raise LcuError("client League of Legends fermé ou introuvable (LOLCOACH_LOL_DIR ?)")
+        print("Attention : client League of Legends fermé ou introuvable (LOLCOACH_LOL_DIR ?) :"
+              " analyse sans replay.", file=sys.stderr)
+        return None
     return LcuClient(lockfile)
 
 

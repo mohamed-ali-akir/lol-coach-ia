@@ -141,6 +141,32 @@ def test_weak_jungle_stat_brings_jungle_cards():
     assert pick_cards(cards, report, error_themes=set(), limit=1)[0].id == "z-objectifs"
 
 
+def test_detected_errors_bring_cards_of_matching_themes():
+    """Les erreurs du catalogue ont les thèmes « survie » et « jungle », qu'aucune fiche ne
+    porte (thèmes de CARD_THEMES) : une mort isolée ne faisait remonter aucune fiche."""
+    from types import SimpleNamespace
+
+    from lolcoach.coach.contexte import pick_cards
+    from lolcoach.connaissances import Card
+    from lolcoach.ia.consignes import CARD_THEMES
+    from lolcoach.suivi.catalogue import BY_CODE, CATALOGUE
+
+    def card(card_id, theme):
+        return Card(id=card_id, title="t", role="JUNGLE", theme=theme, body="x" * 60,
+                    status="valide")
+
+    report = SimpleNamespace(role="JUNGLE", champion="LeeSin", weaknesses=[])
+    cards = [card(f"a-{i:02d}", "mental") for i in range(5)] + [card("z-tracking", "tracking")]
+    themes = {BY_CODE["MORT_ISOLEE"].theme}
+    assert pick_cards(cards, report, error_themes=themes, limit=1)[0].id == "z-tracking"
+    # Chaque erreur du catalogue fait remonter au moins un thème de fiche.
+    for error in CATALOGUE:
+        assert any(pick_cards([card(f"a-{i:02d}", "mental") for i in range(5)]
+                              + [card("z-fiche", theme)], report, {error.theme},
+                              limit=1)[0].id == "z-fiche"
+                   for theme in CARD_THEMES if theme != "mental"), error.code
+
+
 def test_syncing_a_friend_does_not_make_him_the_default(engine, tmp_path, monkeypatch):
     from types import SimpleNamespace
 

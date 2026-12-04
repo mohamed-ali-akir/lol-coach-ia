@@ -25,7 +25,7 @@ GAME_CFG_CANDIDATES = ("Config/game.cfg", "Game/Config/game.cfg", "DATA/CFG/game
 BEFORE_S = 20.0  # secondes capturées avant le moment
 AFTER_S = 8.0
 DEFAULT_FPS = 1
-MERGE_WINDOW_S = 30.0  # deux moments plus proches sont capturés ensemble
+MERGE_WINDOW_S = 30.0  # des moments plus proches sont capturés ensemble
 MAX_MOMENTS = 6
 
 
@@ -94,18 +94,27 @@ class Moment:
     ts_ms: int
     reason: str
     codes: tuple[str, ...] = ()
+    # Dernier instant d'un groupe de moments proches : la capture va jusqu'à lui (+ AFTER_S).
+    last_ms: int | None = None
+
+    @property
+    def end_ms(self) -> int:
+        return self.ts_ms if self.last_ms is None else max(self.ts_ms, self.last_ms)
 
 
 def merge_moments(moments: list[Moment], limit: int = MAX_MOMENTS) -> list[Moment]:
-    """Regroupe les moments proches (moins de 30 s) et garde les `limit` premiers par
-    ordre d'importance donné (l'ordre de la liste reçue)."""
+    """Regroupe les moments proches (30 s au plus du premier au dernier) et garde les `limit`
+    premiers par ordre d'importance donné (l'ordre de la liste reçue). Le groupe est capturé
+    du premier au dernier moment : avant, la capture s'arrêtait 8 s après le premier et une
+    mort survenue 25 s plus tard n'était pas dans les images."""
     kept: list[Moment] = []
     for moment in moments:
-        close = next((k for k in kept if abs(k.ts_ms - moment.ts_ms) < MERGE_WINDOW_S * 1000),
-                     None)
+        close = next((k for k in kept if max(k.end_ms, moment.end_ms)
+                      - min(k.ts_ms, moment.ts_ms) < MERGE_WINDOW_S * 1000), None)
         if close is not None:
             merged = Moment(min(close.ts_ms, moment.ts_ms), f"{close.reason} ; {moment.reason}",
-                            tuple(dict.fromkeys(close.codes + moment.codes)))
+                            tuple(dict.fromkeys(close.codes + moment.codes)),
+                            max(close.end_ms, moment.end_ms))
             kept[kept.index(close)] = merged
         elif len(kept) < limit:
             kept.append(moment)
@@ -189,7 +198,7 @@ class ReplayClient:
                 fps: int = DEFAULT_FPS, timeout_s: float = 120.0) -> Capture:
         """Enregistre des images PNG autour d'un moment, caméra sur `champion`."""
         start = max(0.0, moment.ts_ms / 1000 - BEFORE_S)
-        end = min(length_s, moment.ts_ms / 1000 + AFTER_S)
+        end = min(length_s, moment.end_ms / 1000 + AFTER_S)
         folder.mkdir(parents=True, exist_ok=True)
         before = set(folder.glob("*.png"))
         self.render(selectionName=champion, cameraAttached=True, fogOfWar=True,

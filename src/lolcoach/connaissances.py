@@ -120,7 +120,7 @@ def parse_card(text: str, path: Path | None = None) -> Card:
         return value or default
 
     card_id = text_field("id") or (path.stem if path else "")
-    if not _ID_RE.match(card_id):
+    if not _ID_RE.fullmatch(card_id):  # match laissait passer un retour à la ligne final
         raise KnowledgeError(f"{path or 'fiche'} : identifiant invalide {card_id!r} "
                              "(minuscules, chiffres et tirets)")
     role = (text_field("role", "TOUS") or "TOUS").upper()
@@ -214,7 +214,7 @@ def slugify(text: str) -> str:
 
 def write_card(card: Card, folder: Path | None = None, overwrite: bool = False) -> Path:
     """Écrit une fiche (proposée par une IA ou par le joueur). Rangée par rôle."""
-    if not _ID_RE.match(card.id):
+    if not _ID_RE.fullmatch(card.id):
         raise KnowledgeError(f"identifiant invalide {card.id!r}")
     if card.role not in ROLES:  # le rôle sert de nom de dossier : vérifié avant mkdir
         raise KnowledgeError(f"rôle inconnu {card.role!r}")

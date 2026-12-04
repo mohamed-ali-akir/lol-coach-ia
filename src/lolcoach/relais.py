@@ -87,7 +87,8 @@ def prefix() -> str:
 
 def branch_for(video: str, role: str) -> str:
     """Une branche par vidéo et par rôle : redemander la même vidéo remplace la demande."""
-    if not _VIDEO_RE.match(video) or role not in ROLES:
+    # fullmatch : avec match, « $ » acceptait un retour à la ligne final.
+    if not _VIDEO_RE.fullmatch(video) or role not in ROLES:
         raise RelayError("vidéo ou rôle invalide")
     return f"{prefix()}-fiches-{video}-{role.lower()}"
 
@@ -201,7 +202,7 @@ def parse_request(branch: str, sha: str, data: dict[str, Any] | None) -> Request
     request_id, video, role = data.get("id_demande"), data.get("video"), data.get("role")
     if data.get("type") != "fiches":
         raise RelayError(f"type de demande inconnu : {data.get('type')!r}")
-    if not isinstance(request_id, str) or not _REQUEST_ID_RE.match(request_id):
+    if not isinstance(request_id, str) or not _REQUEST_ID_RE.fullmatch(request_id):
         raise RelayError("identifiant de demande invalide")
     if not isinstance(video, str) or not isinstance(role, str):
         raise RelayError("vidéo ou rôle manquant")
@@ -299,8 +300,14 @@ def read_answers(git: Git, keep: bool = False, folder: Path | None = None) -> li
             try:
                 git.delete(branch)
             except RelayError:
-                _mark_read(git, request, {"demande.json": raw_request,
-                                          "reponse.json": raw_answer})
+                # Sans ce second filet, une coupure réseau sortait de la boucle : les réponses
+                # des autres branches n'étaient pas lues. Les fiches sont déjà écrites et ne
+                # le seront pas deux fois au prochain passage.
+                try:
+                    _mark_read(git, request, {"demande.json": raw_request,
+                                              "reponse.json": raw_answer})
+                except RelayError as exc:
+                    _log(f"{branch} : ni supprimée ni marquée lue ({exc})")
     return outcomes
 
 
@@ -349,6 +356,12 @@ def pending(git: Git, state: State) -> list[tuple[Request, bytes]]:
             continue  # déjà examinée telle quelle
         try:
             sha = git.fetch(branch)
+        except RelayError as exc:
+            # Coupure réseau : la branche n'est pas notée « examinée », sinon la demande, peut-
+            # être valide, n'était plus jamais traitée.
+            _log(f"{branch} : récupération impossible ({exc}), nouvel essai au prochain passage")
+            continue
+        try:
             raw = git.read(sha, "demande.json", MAX_REQUEST_BYTES) or b""
             request = parse_request(branch, sha, _json(raw))
             answered = _json(git.read(sha, "reponse.json", MAX_ANSWER_BYTES))
@@ -418,12 +431,26 @@ def recover(git: Git, state: State) -> None:
             sha = git.fetch(info["branche"])
             raw = git.read(sha, "demande.json", MAX_REQUEST_BYTES) or b""
             request = parse_request(info["branche"], sha, _json(raw))
-            if request.request_id == request_id:
+            answered = _json(git.read(sha, "reponse.json", MAX_ANSWER_BYTES))
+            # PC coupé entre l'envoi de la réponse et la note « faite » : la vraie réponse est
+            # déjà sur la branche, elle n'est pas remplacée par « relais interrompu ».
+            if request.request_id == request_id and not (
+                    answered and answered.get("id_demande") == request_id):
                 _respond(git, request, _answer(request, "erreur", 0, erreur=(
                     "Relais interrompu pendant le travail. Refais la demande.")), raw)
         except RelayError as exc:
             _log(f"Demande interrompue {request_id} : {exc}")
+            if not _branch_gone(git, info["branche"]):
+                continue  # réseau coupé : la demande reste à reprendre
         state.mark(request_id, etat="fait", branche=info["branche"])
+
+
+def _branch_gone(git: Git, branch: str) -> bool:
+    """Vrai si la branche n'existe plus sur le dépôt distant ; faux si on ne peut pas le savoir."""
+    try:
+        return branch not in git.heads()
+    except RelayError:
+        return False
 
 
 @contextlib.contextmanager
