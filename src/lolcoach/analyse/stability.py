@@ -25,6 +25,7 @@ from lolcoach import db
 from lolcoach.analyse.benchmarks import Benchmarks, Stability
 from lolcoach.analyse.data import CHUNK, iter_matches
 from lolcoach.analyse.metrics import GameMetrics, compute_game, metrics_for
+from lolcoach.riot import RANKED_SOLO_QUEUE_ID
 
 MIN_GAMES_PER_PLAYER = 10  # parties au poste principal pour qu'un joueur compte
 MIN_RANKS_PER_HALF = 4
@@ -105,9 +106,9 @@ def measure(engine: Engine, benchmarks: Benchmarks, max_players: int = MAX_PLAYE
 
 def tracked_games(engine: Engine, puuids: Sequence[str], limit: int
                   ) -> dict[str, list[GameMetrics]]:
-    """Comme `player_games` pour chaque joueur (ses `limit` dernières parties, de la plus
-    récente à la plus ancienne), mais en une requête pour la liste des parties, puis chaque
-    partie chargée une seule fois par lots : avec 500 joueurs, l'ancienne boucle faisait
+    """Comme `player_games` pour chaque joueur (ses `limit` dernières parties classées solo,
+    de la plus récente à la plus ancienne), mais en une requête pour la liste des parties,
+    puis chaque partie chargée une seule fois par lots : avec 500 joueurs, l'ancienne boucle faisait
     environ 2 500 requêtes et rechargeait une partie autant de fois qu'elle avait de joueurs
     suivis."""
     wanted: dict[str, list[str]] = {puuid: [] for puuid in puuids}
@@ -121,7 +122,10 @@ def tracked_games(engine: Engine, puuids: Sequence[str], limit: int
                 select(part.c.puuid, match.c.match_id)
                 .join(match, match.c.match_id == part.c.match_id)
                 .join(db.players, db.players.c.puuid == part.c.puuid)
+                # Classées solo seulement, comme les repères qu'elle juge : les normales du
+                # joueur, collectées pour ses rapports, n'y entrent pas (`all_match_ids`).
                 .where(db.players.c.tier.is_not(None), part.c.participant_id.is_not(None),
+                       match.c.queue_id == RANKED_SOLO_QUEUE_ID,
                        part.c.puuid.in_(asked[start:start + CHUNK]))
                 .order_by(part.c.puuid, match.c.game_creation.desc(), match.c.match_id))
             for puuid, match_id in rows:

@@ -380,6 +380,27 @@ def test_stability_reads_each_match_once(engine):
     assert "participants.puuid IN" in selects[0], selects[0]
 
 
+def test_stability_ignores_normal_games(engine):
+    """Les repères sont appris sur la classée solo seulement : la mesure de stabilité qui les
+    juge mélangeait les normales du joueur, collectées pour ses rapports."""
+    from sqlalchemy import select
+
+    from lolcoach.analyse import stability
+    from lolcoach.demo import DEMO_PUUID, fill_demo_database
+
+    fill_demo_database(engine, n_matches=60, seed=5)
+    with engine.begin() as conn:
+        db.set_player_rank(conn, DEMO_PUUID, "GOLD", "I")
+        mine = conn.execute(select(db.participants.c.match_id)
+                            .where(db.participants.c.puuid == DEMO_PUUID)).scalars().all()
+        normals = set(mine[:2])
+        conn.execute(db.matches.update().where(db.matches.c.match_id.in_(normals))
+                     .values(queue_id=400))  # normale draft
+    games = stability.tracked_games(engine, [DEMO_PUUID], 100)[DEMO_PUUID]
+    assert len(games) == len(mine) - 2
+    assert not normals & {g.match_id for g in games}
+
+
 def test_spearman_handles_ties():
     """Ex æquo : rang moyen. Une série constante ne dit rien (0), au lieu d'une corrélation
     tirée de l'ordre d'arrivée des valeurs."""
