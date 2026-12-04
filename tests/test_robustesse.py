@@ -527,3 +527,20 @@ def test_damaged_winprob_model_is_reported_missing(engine, tmp_path):
     models.mkdir()
     (models / "victoire.json").write_text("{abîmé", encoding="utf-8")
     assert Coach(engine, models).models_status()["victoire"] is False
+
+
+def test_env_example_copied_as_is_reports_the_missing_key(monkeypatch):
+    """Copier .env.example sans le remplir doit donner le message « clé manquante » : un
+    faux exemple de clé passait ce contrôle et Riot répondait 401 plus tard, sans explication."""
+    from pathlib import Path
+
+    from dotenv import dotenv_values
+
+    from lolcoach import config
+
+    example = dotenv_values(Path(__file__).resolve().parents[1] / ".env.example")
+    for name, value in example.items():
+        monkeypatch.setenv(name, value or "")
+    monkeypatch.setattr(config, "load_dotenv", lambda: None)
+    with pytest.raises(config.ConfigError, match="RIOT_API_KEY manquante"):
+        config.load_config()
