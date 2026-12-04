@@ -172,6 +172,19 @@ def test_benchmarks_json_round_trip_and_validation(demo, tmp_path):
         bm.Benchmarks.load(path)
 
 
+@pytest.mark.parametrize("weight", [float("nan"), float("inf"), -0.5])
+def test_benchmarks_with_a_broken_weight_are_refused(demo, tmp_path, weight):
+    path = tmp_path / "reperes.json"
+    demo.benchmarks.save(path)
+    data = json.loads(path.read_text(encoding="utf-8"))
+    role = next(iter(data["importance"]))
+    metric = next(iter(data["importance"][role]))
+    data["importance"][role][metric] = weight  # json lit NaN et Infinity sans broncher
+    path.write_text(json.dumps(data), encoding="utf-8")
+    with pytest.raises(ArtifactError, match="poids incohérent"):
+        bm.Benchmarks.load(path)
+
+
 def test_too_few_games_give_no_benchmarks():
     match = make_data()
     games = [mt.compute_game(match, pid) for pid in range(1, 11)]
