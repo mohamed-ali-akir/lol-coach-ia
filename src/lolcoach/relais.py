@@ -100,6 +100,10 @@ class Git:
         self.cwd = cwd or Path.cwd()
         self.remote = remote or os.environ.get("LOLCOACH_RELAIS_DISTANT", "").strip() \
             or DEFAULT_REMOTE
+        # Placé avant les autres arguments de git : « --upload-pack=… » y serait lu comme une
+        # option, et git lancerait la commande donnée.
+        if self.remote.startswith("-"):
+            raise RelayError(f"LOLCOACH_RELAIS_DISTANT invalide : {self.remote!r}")
 
     @staticmethod
     def env() -> dict[str, str]:
@@ -323,8 +327,12 @@ class State:
             data = json.loads(self.path.read_text(encoding="utf-8"))
         except (OSError, json.JSONDecodeError):
             data = {}
-        self.requests: dict[str, dict[str, Any]] = data.get("demandes", {}) \
-            if isinstance(data, dict) else {}
+        requests = data.get("demandes") if isinstance(data, dict) else None
+        # Un état abîmé (« demandes » à null, une entrée qui n'est pas un objet) levait
+        # AttributeError à chaque passage : le relais ne démarrait plus.
+        self.requests: dict[str, dict[str, Any]] = {
+            str(key): value for key, value in requests.items() if isinstance(value, dict)
+        } if isinstance(requests, dict) else {}
 
     def save(self) -> None:
         tmp = self.path.with_suffix(".tmp")
@@ -520,6 +528,23 @@ def watch(git: Git, interval: float, once: bool, ask: Asker = ask_for_cards,
 
 # --- ligne de commande ---
 
+MIN_INTERVAL_S = 5.0
+MAX_INTERVAL_S = 3600.0
+
+
+def _interval(text: str) -> float:
+    """Secondes entre deux passages. Négatif, time.sleep levait ValueError (le relais
+    s'arrêtait) ; à 0, il interrogeait GitHub sans pause."""
+    try:
+        value = float(text)
+    except ValueError:
+        raise argparse.ArgumentTypeError(f"nombre de secondes attendu : {text!r}") from None
+    if not MIN_INTERVAL_S <= value <= MAX_INTERVAL_S:
+        raise argparse.ArgumentTypeError(
+            f"entre {MIN_INTERVAL_S:.0f} et {MAX_INTERVAL_S:.0f} secondes : {text}")
+    return value
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="lolcoach-relais", description=__doc__,
                                      formatter_class=argparse.RawDescriptionHelpFormatter)
@@ -530,7 +555,7 @@ def build_parser() -> argparse.ArgumentParser:
     p_read = sub.add_parser("lire", help="(cloud) récupérer les fiches arrivées")
     p_read.add_argument("--garder", action="store_true", help="ne pas supprimer les branches")
     p_watch = sub.add_parser("surveiller", help="(PC) répondre aux demandes")
-    p_watch.add_argument("--intervalle", type=float, default=DEFAULT_INTERVAL_S)
+    p_watch.add_argument("--intervalle", type=_interval, default=DEFAULT_INTERVAL_S)
     p_watch.add_argument("--une-fois", action="store_true", help="un seul passage")
     p_watch.add_argument("--laisser-dormir", action="store_true")
     sub.add_parser("etat", help="demandes en cours sur le dépôt distant")

@@ -412,3 +412,36 @@ def test_git_read_failure_is_a_relay_error(tmp_path, monkeypatch):
 def test_video_id_with_trailing_newline_is_refused():
     with pytest.raises(relais.RelayError):
         relais.branch_for(VIDEO + "\n", "TOP")
+
+
+@pytest.mark.parametrize("remote", ["--upload-pack=calc", "-oProxyCommand=x"])
+def test_remote_read_as_a_git_option_is_refused(tmp_path, monkeypatch, remote):
+    # Placé juste après « ls-remote » ou « fetch », git le lirait comme une option.
+    monkeypatch.setenv("LOLCOACH_RELAIS_DISTANT", remote)
+    with pytest.raises(relais.RelayError, match="LOLCOACH_RELAIS_DISTANT"):
+        relais.Git(tmp_path)
+    with pytest.raises(relais.RelayError):
+        relais.Git(tmp_path, remote=remote)
+
+
+@pytest.mark.parametrize("content", [
+    {"demandes": None}, {"demandes": []}, {"demandes": {"abc": "texte", "def": None}}, [1],
+])
+def test_damaged_state_file_does_not_stop_the_relay(repos, content):
+    _cloud, pc, _ = repos
+    folder = pc.git_dir() / "lolcoach-relais"
+    folder.mkdir(parents=True, exist_ok=True)
+    (folder / "etat.json").write_text(json.dumps(content), encoding="utf-8")
+    state = relais.State(folder)
+    assert state.requests == {}
+    assert relais.pending(pc, state) == []  # levait AttributeError
+    relais.recover(pc, state)
+
+
+@pytest.mark.parametrize("value", ["-1", "0", "nan", "inf", "abc"])
+def test_watch_interval_out_of_range_is_refused(value):
+    with pytest.raises(SystemExit) as stop:
+        relais.build_parser().parse_args(["surveiller", "--intervalle", value])
+    assert stop.value.code == 2
+    assert relais.build_parser().parse_args(
+        ["surveiller", "--intervalle", "30"]).intervalle == 30.0
