@@ -295,3 +295,30 @@ def test_matches_riot_no_longer_has_are_no_longer_asked_for(engine):
     riot.match_calls.clear()
     pipeline.backfill_timelines(riot, engine, limit=1)
     assert riot.match_calls == ["EUW1_1"]  # enfin le tour de l'ancienne
+
+
+@pytest.mark.parametrize("argv", [
+    ["parties", "--joueurs", "-1"],  # LIMIT -1 : toute la file sous SQLite
+    ["parties", "--joueurs", "0"],
+    ["completer", "--max", "-1"],
+    ["classement", "CHALLENGER", "--max", "-5"],  # gardait tous les joueurs sauf les 5 derniers
+    ["classement", "GOLD", "II", "--pages", "0"],
+    ["parties", "--rafraichir-apres", "-2"],
+    ["parties", "--rafraichir-apres", "inf"],  # OverflowError, non rattrapée
+    ["parties", "--rafraichir-apres", "nan"],
+])
+def test_collect_command_refuses_counts_out_of_range(argv):
+    from lolcoach.collecte import cli
+
+    with pytest.raises(SystemExit) as stop:
+        cli.build_parser().parse_args(argv)
+    assert stop.value.code == 2  # erreur d'argument, avant tout appel à Riot
+
+
+def test_collect_command_keeps_valid_counts():
+    from lolcoach.collecte import cli
+
+    args = cli.build_parser().parse_args(["parties", "--joueurs", "3",
+                                          "--rafraichir-apres", "1.5"])
+    assert args.joueurs == 3 and args.rafraichir_apres == 1.5
+    assert cli.build_parser().parse_args(["classement", "MASTER", "--max", "50"]).max_joueurs == 50
