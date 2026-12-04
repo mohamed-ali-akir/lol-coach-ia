@@ -358,3 +358,15 @@ def test_every_agy_entry_point_gets_the_neon_models(monkeypatch):
         assert provider._models == ("gemini-4-neon-high", "gemini-4-neon-medium")
     monkeypatch.setenv("LOLCOACH_FICHES_MODEL", "gemini-4-neon-low")
     assert fiches_cli._cards_provider()._models == ("gemini-4-neon-low",)
+
+
+def test_claude_writer_refuses_an_empty_answer():
+    """Une réponse de l'API Claude sans bloc de texte donnait un rapport vide : save_report le
+    refusait, et même le rapport factuel était perdu (les autres rédacteurs lèvent AIError)."""
+    from types import SimpleNamespace
+
+    writer = object.__new__(f.ClaudeTextProvider)
+    writer._provider = SimpleNamespace(complete=lambda system, user: "  \n")
+    writer.name = "claude:test"
+    with pytest.raises(f.AIError, match="vide"):
+        writer.write("Rédige")
