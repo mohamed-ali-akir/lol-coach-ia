@@ -65,7 +65,7 @@ def _analyse(config: Config, coach: Coach, match_id: str | None, replay: bool,
     if match_id is None:
         latest = coach.matches(puuid, 1)
         if not latest:
-            raise RiotError("Aucune partie classée trouvée pour ce joueur.")
+            raise RiotError("Aucune partie trouvée pour ce joueur.")
         match_id = latest[0]["match_id"]
     game_id = int(match_id.split("_", 1)[1]) if replay else None
     vision, writer = vision_from_env(), writer_from_env()
