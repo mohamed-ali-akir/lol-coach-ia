@@ -263,3 +263,23 @@ def test_check_fails_when_the_replay_api_is_off(tmp_path, monkeypatch, capsys, l
 ])
 def test_replay_api_enabled(text, enabled):
     assert replay_api_enabled(text) is enabled
+
+
+def test_closed_client_still_gives_the_factual_report(monkeypatch):
+    """« lolcoach-auto partie --replay » client fermé : l'erreur arrêtait tout, alors que la
+    chaîne d'après-partie sait se passer du replay et garder le rapport factuel."""
+    from types import SimpleNamespace
+
+    from lolcoach import auto_cli
+
+    seen = {}
+    monkeypatch.setattr(auto_cli, "load_dotenv", lambda: None)
+    monkeypatch.setattr(auto_cli, "read_lockfile", lambda: None)  # client fermé
+    monkeypatch.setattr(auto_cli, "load_config",
+                        lambda require_key: SimpleNamespace(database_url="sqlite://"))
+    monkeypatch.setattr(auto_cli, "init_db", lambda url: None)
+    monkeypatch.setattr(auto_cli, "Coach", lambda engine, models: None)
+    monkeypatch.setattr(auto_cli, "_analyse", lambda config, coach, match_id, replay, lcu:
+                        seen.update(replay=replay, lcu=lcu))
+    auto_cli.main(["partie", "--replay"])
+    assert seen == {"replay": True, "lcu": None}
