@@ -281,7 +281,10 @@ class Coach:
 
     def goal_proposals(self, puuid: str) -> list[Proposal]:
         diagnostic = self._diagnose(puuid)
-        active = {goal.metric for goal in self.goals(puuid)}
+        # Seulement les objectifs encore en cours : celui que l'évaluation vient de clore est
+        # aussi rendu (pour afficher « atteint » une fois), et cachait sa statistique.
+        active = {goal.metric for goal in self.goals(puuid)
+                  if goal.status == goals_module.ACTIVE}
         return [p for p in goals_module.propose_goals(diagnostic) if p.metric not in active]
 
     def create_goal(self, puuid: str, metric: str, target: float | None = None,
