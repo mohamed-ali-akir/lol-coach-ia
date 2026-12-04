@@ -288,6 +288,75 @@ def test_cloud_cannot_delete_so_it_marks_and_the_pc_cleans_up(repos, monkeypatch
     assert cloud.heads() == {}  # supprimée par le PC
 
 
+def test_network_failure_while_fetching_does_not_skip_the_request(repos, monkeypatch):
+    """Une coupure réseau pendant `git fetch` notait la branche « examinée » : la demande,
+    valide, n'était plus jamais traitée tant que le cloud ne la reposait pas."""
+    cloud, pc, tmp = repos
+    _, request_id = relais.request_cards(cloud, URL, "JUNGLE")
+    state = relais.State(pc.git_dir() / "lolcoach-relais")
+    real_fetch = pc.fetch
+
+    def down(branch):
+        raise relais.RelayError("git fetch a échoué : réseau injoignable")
+
+    monkeypatch.setattr(pc, "fetch", down)
+    ask = FakeAsker()
+    assert relais.process_one(pc, state, ask) is None and ask.calls == []
+    monkeypatch.setattr(pc, "fetch", real_fetch)
+    assert relais.process_one(pc, state, ask) == request_id
+
+
+def test_recover_keeps_the_request_when_the_network_is_down(repos, monkeypatch):
+    """Une coupure réseau pendant `recover` notait la demande « faite » sans rien envoyer : le
+    cloud attendait une réponse qui ne venait jamais."""
+    cloud, pc, tmp = repos
+    branch, request_id = relais.request_cards(cloud, URL, "JUNGLE")
+    folder = pc.git_dir() / "lolcoach-relais"
+    relais.State(folder).mark(request_id, etat="en_cours", branche=branch)
+    state = relais.State(folder)
+
+    def down(*args):
+        raise relais.RelayError("git a échoué : réseau injoignable")
+
+    monkeypatch.setattr(pc, "fetch", down)
+    monkeypatch.setattr(pc, "heads", down)
+    relais.recover(pc, state)
+    assert state.requests[request_id]["etat"] == "en_cours"
+    monkeypatch.undo()  # réseau revenu
+    assert relais.process_one(pc, relais.State(folder), FakeAsker()) == request_id
+    assert [o.status for o in relais.read_answers(cloud, folder=tmp / "fiches")] == ["lue"]
+
+
+def test_recover_never_overwrites_an_answer_already_sent(repos):
+    """PC coupé entre l'envoi de la réponse et sa note « faite » : au redémarrage, la vraie
+    réponse était remplacée par « relais interrompu »."""
+    cloud, pc, tmp = repos
+    branch, request_id = relais.request_cards(cloud, URL, "JUNGLE")
+    folder = pc.git_dir() / "lolcoach-relais"
+    relais.process_one(pc, relais.State(folder), FakeAsker())
+    relais.State(folder).mark(request_id, etat="en_cours", branche=branch)  # note perdue
+    relais.recover(pc, relais.State(folder))
+    assert [(o.status, o.cards) for o in relais.read_answers(cloud, folder=tmp / "fiches")] \
+        == [("lue", 1)]
+
+
+def test_answers_are_all_read_even_if_marking_one_fails(repos, monkeypatch):
+    """Ni suppression ni marque « lue » possibles (réseau coupé) : l'exception sortait de la
+    boucle et les réponses des autres branches n'étaient pas lues."""
+    cloud, pc, tmp = repos
+    relais.request_cards(cloud, "https://youtu.be/AAAAAAAAAAA", "JUNGLE")
+    relais.request_cards(cloud, "https://youtu.be/BBBBBBBBBBB", "TOP")
+    relais.watch(pc, interval=0, once=True, ask=FakeAsker(), stay_awake=False)
+
+    def refused(*args, **kwargs):
+        raise relais.RelayError("git push a échoué : réseau injoignable")
+
+    monkeypatch.setattr(cloud, "delete", refused)
+    monkeypatch.setattr(cloud, "push", refused)
+    outcomes = relais.read_answers(cloud, folder=tmp / "fiches")
+    assert [o.status for o in outcomes] == ["lue", "lue"]
+
+
 def test_same_cards_are_never_written_twice(repos):
     cloud, pc, tmp = repos
     state = relais.State(pc.git_dir() / "lolcoach-relais")
