@@ -211,7 +211,8 @@ def main(argv: list[str] | None = None) -> None:
     args = build_parser().parse_args(argv)
     try:
         _run(args)
-    except (KnowledgeError, AIError, OSError, json.JSONDecodeError) as exc:
+    # UnicodeDecodeError : fichier à importer qui n'est pas en UTF-8 (Bloc-notes en cp1252).
+    except (KnowledgeError, AIError, OSError, json.JSONDecodeError, UnicodeDecodeError) as exc:
         sys.exit(f"Erreur : {exc}")
 
 
