@@ -87,7 +87,8 @@ def prefix() -> str:
 
 def branch_for(video: str, role: str) -> str:
     """Une branche par vidéo et par rôle : redemander la même vidéo remplace la demande."""
-    if not _VIDEO_RE.match(video) or role not in ROLES:
+    # fullmatch : avec match, « $ » acceptait un retour à la ligne final.
+    if not _VIDEO_RE.fullmatch(video) or role not in ROLES:
         raise RelayError("vidéo ou rôle invalide")
     return f"{prefix()}-fiches-{video}-{role.lower()}"
 
@@ -201,7 +202,7 @@ def parse_request(branch: str, sha: str, data: dict[str, Any] | None) -> Request
     request_id, video, role = data.get("id_demande"), data.get("video"), data.get("role")
     if data.get("type") != "fiches":
         raise RelayError(f"type de demande inconnu : {data.get('type')!r}")
-    if not isinstance(request_id, str) or not _REQUEST_ID_RE.match(request_id):
+    if not isinstance(request_id, str) or not _REQUEST_ID_RE.fullmatch(request_id):
         raise RelayError("identifiant de demande invalide")
     if not isinstance(video, str) or not isinstance(role, str):
         raise RelayError("vidéo ou rôle manquant")

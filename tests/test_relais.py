@@ -407,3 +407,8 @@ def test_git_read_failure_is_a_relay_error(tmp_path, monkeypatch):
     monkeypatch.setattr(relais.subprocess, "run", fake_run)
     with pytest.raises(relais.RelayError, match="cat-file"):
         git.read("abc", "demande.json", 100)
+
+
+def test_video_id_with_trailing_newline_is_refused():
+    with pytest.raises(relais.RelayError):
+        relais.branch_for(VIDEO + "\n", "TOP")

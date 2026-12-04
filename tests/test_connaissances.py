@@ -92,3 +92,11 @@ def test_auto_validation_setting(monkeypatch):
         assert cards_from_answer(answer, "youtube:x", "JUNGLE", set())[0].status == "valide"
     monkeypatch.setenv("LOLCOACH_FICHES_AUTO_VALIDER", "0")
     assert cards_from_answer(answer, "youtube:x", "JUNGLE", set())[0].status == "a_valider"
+
+
+def test_card_id_with_trailing_newline_is_refused(tmp_path):
+    """« $ » accepte un retour à la ligne final avec match : le nom du fichier en héritait."""
+    card = k.parse_card(CARD)
+    card.id = "jgl-setup-drake\n"
+    with pytest.raises(k.KnowledgeError):
+        k.write_card(card, tmp_path)

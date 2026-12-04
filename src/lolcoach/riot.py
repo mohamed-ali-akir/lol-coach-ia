@@ -41,7 +41,9 @@ MAX_RETRY_WAIT_S = 300.0  # on n'attend jamais plus longtemps entre deux tentati
 ACCOUNT_REGIONS = frozenset({"americas", "asia", "europe"})
 WINDOW_MARGIN_S = 0.1  # marge : nos fenêtres ne sont pas parfaitement calées sur celles de Riot
 
-PUUID_RE = re.compile(r"^[A-Za-z0-9_-]{20,100}$")
+# 78 au plus : la longueur de la colonne `puuid` (un identifiant plus long passait la
+# validation puis faisait échouer l'écriture en base, sous MariaDB).
+PUUID_RE = re.compile(r"^[A-Za-z0-9_-]{20,78}$")
 MATCH_ID_RE = re.compile(r"^[A-Z0-9]{2,8}_[0-9]{1,20}$")
 LIMIT_RE = re.compile(r"^(\d+):(\d+)$")
 
