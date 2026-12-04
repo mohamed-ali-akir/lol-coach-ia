@@ -287,6 +287,29 @@ def test_error_without_minute_next_to_one_at_zero(engine):
     assert trend.recent_errors == 2
 
 
+def test_objective_of_the_last_error_is_not_counted_clean(engine):
+    """Une mort avant un objectif est datée de la mort, jusqu'à 90 s avant l'objectif : cet
+    objectif même comptait comme une situation propre, et l'erreur passait « corrigée » avec
+    5 objectifs sans erreur au lieu de 6."""
+    for i in range(15):
+        match_id = f"EUW1_{i + 1}"
+        _add_game(engine, match_id, 1_000 * (i + 1))
+        with engine.begin() as conn:
+            sid = conn.execute(db.situations.insert().values(
+                match_id=match_id, puuid="p2", type=EPIC_OBJECTIVE, ts_ms=1_200_000,
+                outcome="erreur" if i in (8, 9) else "ok", source="regle")
+            ).inserted_primary_key[0]
+            if i in (8, 9):  # deux erreurs anciennes, puis 5 objectifs sans erreur
+                conn.execute(db.error_occurrences.insert().values(
+                    situation_id=sid, match_id=match_id, puuid="p2",
+                    code="MORT_AVANT_OBJECTIF", ts_ms=1_140_000, source="regle",
+                    created_at=0))
+    trend, = progression.progression(engine, "p2").trends
+    assert trend.recent_situations == 5 and trend.previous_errors == 2
+    assert trend.status != progression.FIXED
+    assert trend.last_clock == "19:00"  # la minute affichée reste celle de la mort
+
+
 def test_disputed_errors_do_not_count(engine):
     _seed_history(engine, [0] * 14 + [1])
     with engine.begin() as conn:
