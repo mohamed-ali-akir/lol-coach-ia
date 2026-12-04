@@ -280,3 +280,18 @@ def test_expired_key_stops_immediately(engine):
         db.add_player(conn, "p1", None, None)
     with pytest.raises(RiotAuthError):
         pipeline.collect_matches(riot, engine)
+
+
+def test_matches_riot_no_longer_has_are_no_longer_asked_for(engine):
+    """Une partie elle-même en 404 (effacée chez Riot) n'était jamais comptée absente : elle
+    restait en tête de file et cachait les parties plus anciennes à chaque passage."""
+    old, recent = make_match("EUW1_1"), make_match("EUW1_2")
+    recent["info"]["gameCreation"] = old["info"]["gameCreation"] + 3_600_000
+    for match in (old, recent):
+        pipeline.store_match(engine, match, None, "GOLD")  # sans timeline
+    riot = FakeRiot(matches={"EUW1_1": old})  # EUW1_2 n'existe plus chez Riot
+    for _ in range(db.MAX_TIMELINE_ABSENCES):
+        assert pipeline.backfill_timelines(riot, engine, limit=1).rejected == 1
+    riot.match_calls.clear()
+    pipeline.backfill_timelines(riot, engine, limit=1)
+    assert riot.match_calls == ["EUW1_1"]  # enfin le tour de l'ancienne
