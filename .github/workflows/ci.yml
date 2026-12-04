@@ -39,7 +39,7 @@ jobs:
     runs-on: ubuntu-latest
     services:
       mariadb:
-        image: mariadb:11
+        image: mariadb:11.8@sha256:f9c8e1499321d4fef75cd16828bfa6e64a108710ab50c27a27e27812f22afc24  # 11 = 11.8, image figée
         env:
           MARIADB_ROOT_PASSWORD: ci
         ports:
