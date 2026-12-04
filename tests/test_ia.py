@@ -177,6 +177,8 @@ def test_prompts_mention_catalogue_and_data():
     prompt = vision_prompt(Moment(600_000, "mort coûteuse"), "LeeSin", "JUNGLE", {"kda": [1, 2]})
     assert "10:00" in prompt and "JGL_GANK_SANS_PRIO" in prompt and "mort coûteuse" in prompt
     assert "OBJ_ABSENT" not in prompt  # repérée par règle, pas par l'IA
+    grouped = vision_prompt(Moment(600_000, "mort", last_ms=625_000), "LeeSin", "JUNGLE", {})
+    assert "avant\n10:00 à 8 secondes après 10:25" in grouped  # tout le groupe est annoncé
     assert '"kda"' in report_prompt({"kda": [1, 2]})
     assert "https://youtu.be/x" in cards_prompt("JUNGLE", "https://youtu.be/x")
 

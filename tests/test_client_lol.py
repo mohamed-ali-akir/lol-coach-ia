@@ -160,7 +160,13 @@ def test_replay_length_of_an_odd_type_is_waited_for(bad_length):
         assert replay.wait_until_loaded() == 1800.0
 
 
-def test_replay_capture(tmp_path):
+# Deux morts à 25 s d'écart sont capturées ensemble : la seconde doit être dans les images
+# (la capture s'arrêtait 8 s après la première).
+@pytest.mark.parametrize(("moments", "end"), [
+    ([Moment(600_000, "mort")], 608.0),
+    ([Moment(600_000, "mort"), Moment(625_000, "2e mort")], 633.0),
+])
+def test_replay_capture(tmp_path, moments, end):
     calls = []
     state = {"recording": False}
 
@@ -184,12 +190,13 @@ def test_replay_capture(tmp_path):
     http = httpx.Client(base_url="https://127.0.0.1:2999", transport=httpx.MockTransport(handler))
     with ReplayClient(http=http, sleep=lambda s: None) as replay:
         length = replay.wait_until_loaded()
-        capture = replay.capture(Moment(600_000, "mort"), tmp_path / "cap", "LeeSin", length)
+        [moment] = merge_moments(moments)
+        capture = replay.capture(moment, tmp_path / "cap", "LeeSin", length)
         assert replay.game_process_id() == 4242
     assert len(capture.frames) == 3
     record = next(c for c in calls if c[1] == "/replay/recording" and c[0] == "POST")[2]
     assert record["codec"] == "png" and record["startTime"] == 580.0
-    assert record["endTime"] == 608.0 and record["framesPerSecond"] == 1
+    assert record["endTime"] == end and record["framesPerSecond"] == 1
     render = next(c for c in calls if c[1] == "/replay/render")[2]
     assert render["selectionName"] == "LeeSin" and render["fogOfWar"] is True
 
