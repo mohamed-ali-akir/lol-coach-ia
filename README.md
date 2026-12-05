@@ -47,6 +47,40 @@ lolcoach-demo                          # simule 600 parties, entraîne les modè
 
 La démo utilise des **parties simulées** : elle montre le fonctionnement, pas la qualité réelle des modèles.
 
+## Aperçu
+
+Sortie réelle de la démo (hors ligne, sans clé ni compte Riot), début de l'affichage, le reste est coupé :
+
+```bash
+lolcoach-demo
+```
+
+```
+Simulation de 600 parties…
+Entraînement des modèles…
+  Entraîné sur 480 parties, testé sur 120 parties plus récentes.
+  Précision : 74,9 % (référence naïve : 49,0 %)
+  Score de Brier : 0.155 (référence : 0.250, plus bas = mieux)
+  Écart de calibration : 2,5 % (0 = probabilités parfaitement fiables)
+  Précision selon le moment de la partie : 0-5 min : 54,3 %, 5-10 min : 68,2 %, 10-15 min : 73,0 %, 15-20 min : 78,6 %, 20-25 min : 84,5 %, 25-30 min : 88,4 %, 30-35 min : 83,3 %, 35+ min : 88,4 %
+
+==============================================================================
+Diagnostic au poste de mid : 30 parties (7 victoires), comparé aux joueurs Or.
+Fiabilité : bonne.
+
+Tes 3 priorités
+1. Phase de lane · Écart d'or à 15 min face à ton adversaire direct : -632 or en moyenne, contre -177 or pour les joueurs comparables. Tu fais mieux que 28 % d'entre eux.
+   En partie : Joue ta phase de lane pour l'avance : échange quand ta vague est plus grosse, rentre à la base sur une vague poussée.
+   Pour t'entraîner : Revois tes 5 premières minutes en replay : repère chaque retour à la base et ce qu'il t'a fait perdre.
+2. Survie · Morts par 10 minutes : 1,5 en moyenne, contre 1,0 pour les joueurs comparables. Tu fais mieux que 32 % d'entre eux.
+   En partie : Avant d'avancer, demande-toi où sont les adversaires que tu ne vois pas.
+   Pour t'entraîner : Fixe-toi un maximum de 4 morts par partie pendant 5 parties, quitte à jouer trop prudemment.
+3. Farm · Farm par minute : 4,5 /min en moyenne, contre 6,0 /min pour les joueurs comparables. Tu fais mieux que 8 % d'entre eux.
+   En partie : Entre deux actions, reviens toujours sur une vague de sbires plutôt que d'errer.
+   Pour t'entraîner : 10 minutes par jour en outil d'entraînement : dernier coup sur chaque sbire, sans objets ni sorts.
+[…]
+```
+
 ## Utilisation avec tes vraies parties
 
 ```bash
