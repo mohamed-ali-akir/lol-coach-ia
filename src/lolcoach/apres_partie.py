@@ -38,7 +38,7 @@ from lolcoach.client_lol.replay import (
     thin_frames,
 )
 from lolcoach.coach.contexte import coaching_context, report_facts
-from lolcoach.coach.llm import unknown_facts
+from lolcoach.coach.llm import markup_problem, unknown_facts
 from lolcoach.coach.service import Coach
 from lolcoach.config import ConfigError
 from lolcoach.ia.consignes import PROMPT_VERSION, VISION_SCHEMA, report_prompt, vision_prompt
@@ -285,6 +285,9 @@ def after_game(coach: Coach, puuid: str, match_id: str, options: Options,
     if writer is not None:
         try:
             written, suspicious = write_report(writer, context)
+            if problem := markup_problem(written):
+                # Lien, image ou HTML : signe d'une injection de prompt suivie par le modèle.
+                raise AIError(f"rapport rejeté, {problem}")
             text, result.author = written, writer.name
             if suspicious:
                 text += ("\n\n(À vérifier : ces nombres ne figurent pas dans les données de la "
