@@ -119,8 +119,7 @@ def extract_json(text: str) -> dict[str, Any]:
         inner = _envelope_payload(candidate)
         if inner is not None:
             return inner
-        if candidate.get("is_error") is True or any(
-                isinstance(candidate.get(key), str) for key in _ENVELOPE_TEXT_KEYS):
+        if any(isinstance(candidate.get(key), str) for key in _ENVELOPE_TEXT_KEYS):
             # Enveloppe sans objet JSON dedans (refus, quota, prose) : la rendre telle quelle
             # passait pour une analyse sans aucune erreur vue.
             raise AIError("la réponse de l'IA ne contient pas d'objet JSON")
