@@ -184,6 +184,15 @@ L'API Claude n'a pas été appelée avec une vraie clé. Ce qui est vérifié : 
 | Draft | victoire selon les 10 champions | face à une prédiction naïve ; n'est enregistré que s'il fait mieux qu'elle, ce qui demande des dizaines de milliers de parties (pas encore le cas sur 1 659 vraies parties) |
 | Références par champion | quartiles d'or, d'XP, de farm et de monstres à chaque minute, zone occupée par les junglers, sur les parties MASTER et plus | publiées à partir de 20 parties du champion à ce rôle |
 
+Résultats sur 1 659 vraies parties EUW (Or II, Argent II, Platine II), modèle entraîné sur les 1 327 plus anciennes, testé sur les 332 plus récentes. Chiffres affichés par `lolcoach-entrainer` et `benchmarks/stabilite.py`, reportés de [docs/QUALITE.md](docs/QUALITE.md) : les parties ne sont pas versionnées, ils ne se refont qu'avec une collecte personnelle.
+
+| Mesure | Modèle | Référence naïve |
+|---|---|---|
+| Probabilité de victoire : bonnes prédictions | 73,4 % | 48,9 % |
+| Probabilité de victoire : score de Brier (plus bas = mieux) | 0,171 | 0,250 |
+| Probabilité de victoire : écart de calibration | 1,4 % | |
+| Draft : bonnes prédictions | 51,8 % (non enregistré, perte logarithmique pire) | 49,4 % |
+
 À savoir avant de s'y fier :
 
 - **La position des joueurs n'est connue qu'environ une fois par minute.** « Pris seul » veut dire « probablement seul ».
