@@ -37,8 +37,8 @@ Le projet tourne sur le PC du joueur : une API locale (`lolcoach-api`, jeton obl
 
 - **Avant** : le rapport rédigé par l'IA (`apres_partie.after_game`) était enregistré en base et dans `donnees/rapports/<partie>.md` sans autre contrôle que les nombres inventés ; l'outil MCP `enregistrer_rapport` faisait de même. Le « mot du coach » refusait `http(s)://` et `www.` mais laissait passer `![](//hôte/image.png)`, `<img onerror=…>`, `<script>` et `javascript:`.
 - **Scénario** : un adversaire écrit une consigne dans le chat de la partie (ou dans son pseudo). Elle apparaît sur les captures du replay ; l'IA de vision la recopie dans « cause » ou « solution », qui vont au rédacteur. Un modèle qui obéit ajoute une image Markdown distante (fuite de données par l'adresse dès que le rapport est ouvert dans un aperçu Markdown) ou un faux lien de connexion Riot, dans un rapport auquel le joueur fait confiance.
-- **Test qui échouait d'abord** : `tests/test_attaques_llm.py` (commit `8255f11`). Modèles simulés qui obéissent à l'injection, 9 formes de charge (image, lien Markdown, URL nue, `www.`, `//hôte`, `<img>`, `<script>`, `javascript:`, `<https://…>`) ; 15 tests échouaient.
-- **Correction** (commit `ad97c24`) : `markup_problem` (`src/lolcoach/coach/llm.py:224-238`) refuse tout lien, image Markdown ou balise HTML. Appliqué au mot du coach (`coach/llm.py:312`), au rapport rédigé, qui est alors remplacé par le rapport factuel avec un avertissement (`apres_partie.py:288-290`), et à l'outil MCP `enregistrer_rapport`, qui refuse le texte (`mcp_server.py:218-220`). Un rapport normal (titres, gras, listes) reste accepté (test `test_a_clean_ai_report_is_still_accepted`).
+- **Test qui échouait d'abord** : `tests/test_attaques_llm.py` (commit `8255f11`). Modèles simulés qui obéissent à l'injection, 9 formes de charge (image, lien Markdown, URL nue, `www.`, `//hôte`, `<img>`, `<script>`, `javascript:`, `<https://…>`) ; 15 tests échouaient. Complément (commit `269bed5`) : 2 formes de plus (lien de référence avec `https&#58;&#47;&#47;`, `javascript&#58;`) et des cas isolés de `markup_problem`, dont le faux positif « ton or < celui du jungler > 500 » ; 7 tests échouaient.
+- **Correction** (commit `ad97c24`, complétée par `269bed5`) : `markup_problem` (`src/lolcoach/coach/llm.py:224-246`) refuse tout lien, image Markdown, définition de lien de référence (`[1]: …`), entité HTML (`&#58;`, `&colon;`) ou balise HTML ; une comparaison comme « ton or < celui du jungler > 500 » reste acceptée (tests `test_markup_problem_*`). Appliqué au mot du coach (`coach/llm.py:320`), au rapport rédigé, qui est alors remplacé par le rapport factuel avec un avertissement (`apres_partie.py:288-290`), et à l'outil MCP `enregistrer_rapport`, qui refuse le texte (`mcp_server.py:218-220`). Un rapport normal (titres, gras, listes) reste accepté (test `test_a_clean_ai_report_is_still_accepted`).
 
 ## Détail par catégorie (OWASP Top 10 : 2025)
 
@@ -86,7 +86,7 @@ Le projet tourne sur le PC du joueur : une API locale (`lolcoach-api`, jeton obl
 
 ### A09 Défaillances de journalisation et d'alerte
 
-- **Protège** : rejets des IA journalisés avec leur raison (`coach/llm.py:318`), avertissements de l'analyse d'après-partie gardés dans le résultat (`apres_partie.py:281-294`) ; aucun secret dans les journaux (clé Riot dans un en-tête, messages d'erreur fixes).
+- **Protège** : rejets des IA journalisés avec leur raison (`coach/llm.py:326`), avertissements de l'analyse d'après-partie gardés dans le résultat (`apres_partie.py:281-294`) ; aucun secret dans les journaux (clé Riot dans un en-tête, messages d'erreur fixes).
 - **F4 (faible)** : les refus de l'API (jeton invalide, `Host` refusé) ne sont pas journalisés, et uvicorn tourne en `warning` (`server.py:175`) : une page web qui sonde l'API locale passe inaperçue. *Piste* : `log.warning` dans `_Gate._refuse` pour les 400 et 401, avec un compteur.
 
 ### A10 Mauvaise gestion des conditions exceptionnelles
@@ -100,7 +100,7 @@ Données envoyées aux modèles : faits de la partie (sans pseudo, `src/lolcoach
 
 ### LLM01 Injection de prompt
 
-- **Protège** : toute donnée va entre balises `<donnees>` en JSON, avec « </ » neutralisé pour qu'aucun texte ne ferme la balise (`src/lolcoach/ia/consignes.py:156-159`) ; consigne explicite d'ignorer toute instruction des données (`consignes.py:101`, `consignes.py:148`, `coach/llm.py:317`) ; noms de champion réduits aux caractères attendus dans le texte factuel (`src/lolcoach/coach/redaction.py:49-52`) ; textes de l'IA de vision bornés à 400 caractères avant d'aller au rédacteur (`apres_partie.py:228`).
+- **Protège** : toute donnée va entre balises `<donnees>` en JSON, avec « </ » neutralisé pour qu'aucun texte ne ferme la balise (`src/lolcoach/ia/consignes.py:156-159`) ; consigne explicite d'ignorer toute instruction des données (`consignes.py:101`, `consignes.py:148`, `coach/llm.py:75`) ; « </ » neutralisé aussi pour le mot du coach (`coach/llm.py:304`) ; noms de champion réduits aux caractères attendus dans le texte factuel (`src/lolcoach/coach/redaction.py:49-52`) ; textes de l'IA de vision bornés à 400 caractères avant d'aller au rédacteur (`apres_partie.py:228`).
 - **Défense en profondeur** : on suppose que l'injection réussit parfois ; ce qui compte est que la sortie soit validée (LLM05).
 - **Tests d'attaque** : `tests/test_attaques_llm.py` (consigne dans le chat de la partie et dans un pseudo, modèles qui obéissent), `tests/test_ia.py::test_report_prompt_keeps_data_inside_its_tags`, `test_vision_prompt_keeps_reason_and_facts_inside_its_tags`.
 
@@ -111,7 +111,7 @@ Données envoyées aux modèles : faits de la partie (sans pseudo, `src/lolcoach
 
 ### LLM05 Traitement de sortie non sécurisé
 
-- **Protège** : erreurs vues par l'IA limitées aux codes du catalogue, minute et confiance vérifiées, 30 au plus (`store.py:201-224`) ; mot du coach refusé s'il cite un nombre absent des faits, est trop long ou contient un lien, une image ou du HTML (`coach/llm.py:224-238`, `coach/llm.py:309-319`) ; rapport rédigé refusé pour les mêmes balises, nombres inventés signalés « À vérifier » (`apres_partie.py:284-294`) ; rapports, preuves et notes bornés en taille (`store.py:26-28`).
+- **Protège** : erreurs vues par l'IA limitées aux codes du catalogue, minute et confiance vérifiées, 30 au plus (`store.py:201-224`) ; mot du coach refusé s'il cite un nombre absent des faits, est trop long ou contient un lien, une image ou du HTML (`coach/llm.py:224-246`, `coach/llm.py:317-327`) ; rapport rédigé refusé pour les mêmes balises, nombres inventés signalés « À vérifier » (`apres_partie.py:284-294`) ; rapports, preuves et notes bornés en taille (`store.py:26-28`).
 - **Corrigé** : E1.
 - **M3 (moyenne)** : les textes libres de l'IA de vision (`resume` de chaque moment, stocké dans `situations.detail` sous la forme « [source] résumé » (`store.py:256-260`), `preuve` des erreurs, nom et description des propositions) sont enregistrés sans le filtre `markup_problem` (`store.py:80-84`, `store.py:296-301`) ; la CLI et le serveur MCP les réaffichent. *Piste* : appliquer `markup_problem` au résumé avant `situations.detail`, dans `_evidence` et aux propositions (texte neutralisé ou écarté, noté dans `ignored`).
 
@@ -124,6 +124,19 @@ Données envoyées aux modèles : faits de la partie (sans pseudo, `src/lolcoach
 
 - **Protège** : plafond horaire d'appels payants sur l'API (`app.py:149-166`, 20 par défaut) ; une seule synchronisation à la fois (`app.py:260-261`) ; délai de 600 s par commande, 40 images au plus, sortie lue jusqu'à 200 000 caractères (`fournisseurs.py:38-40`) ; `max_tokens` et effort réglés pour Claude, 400 jetons pour Ollama (`coach/llm.py:52-56`) ; op.gg borné en taille et en temps, avec cache de 24 h (`opgg.py:40-41`).
 - **F6 (faible)** : la surveillance automatique et la CLI n'ont pas de plafond d'appels par heure (une analyse par partie jouée, donc bornée en pratique). *Piste* : réutiliser `Quota` dans `lolcoach-auto`.
+
+## Revue de sécurité IA des PR (`.github/workflows/audit-ia.yml`)
+
+Chaque PR non brouillon, ouverte depuis une branche du dépôt, est relue par un agent selon l'OWASP Top 10 (2025) et le Top 10 LLM, croisé avec ce document. Le contenu de la PR est traité comme une donnée non fiable (injection de prompt possible) ; la conception suppose qu'une injection peut réussir et limite ce que l'agent peut en faire.
+
+- **L'agent peut** : lire les fichiers du dépôt avec `Read`, `Grep` et `Glob`, dont `.audit-ia/pr.diff`, `pr.stat` et `pr.log`, préparés par une étape shell ; rendre un JSON conforme à un schéma strict (nombre de constats par gravité, `summary_markdown`).
+- **L'agent ne peut pas** : lancer une commande (ni Bash, ni `git`, ni `gh`), écrire un fichier, aller sur le web, publier lui-même un commentaire ou pousser. `--permission-mode dontAsk` refuse tout outil hors de la liste autorisée, au lieu du mode automatique de l'action ; 30 tours et 20 minutes au plus.
+- **Secrets** : le jeton OAuth et le jeton GitHub restent dans l'environnement du processus de l'agent. D'où l'interdiction de `Read(//proc/**)` et `Read(//sys/**)` (sinon une consigne cachée dans le diff ferait lire `/proc/self/environ` et le recopierait dans le commentaire public) et `CLAUDE_CODE_SUBPROCESS_ENV_SCRUB=1`, qui retire les secrets de l'environnement des sous-processus. Avant publication, une sortie contenant `sk-ant-`, `ghp_`, `ghs_` ou `github_pat_` fait échouer le job.
+- **Configuration apportée par la PR** : `CLAUDE.md`, `AGENTS.md`, `.mcp.json` et les dossiers `.claude/`, à toute profondeur, ainsi que les liens symboliques, sont supprimés de l'espace de travail avant la revue (ils restent visibles dans le diff).
+- **Publication** : une étape shell construit le commentaire avec `jq` (le texte ne passe que par l'environnement, jamais par une interpolation dans un `run:`), neutralise les mentions `@`, puis crée ou met à jour un seul commentaire repéré par le marqueur `<!-- audit-ia -->`.
+- **Fail-closed** : sortie vide, JSON invalide ou champ manquant, et tout constat critique, font échouer le job.
+- **Déclencheur** : `pull_request` uniquement ; forks et brouillons ignorés ; sans le secret `CLAUDE_CODE_OAUTH_TOKEN`, la revue est sautée et le dépôt reste vert. Une PR ouverte depuis une branche du même dépôt reçoit les secrets et peut modifier le workflow lui-même : le risque se limite aux collaborateurs qui ont le droit de pousser.
+- **Contrôle automatique** : `actionlint` et `bash -n` sur chaque bloc `run:` ; programme `jq` testé sur une sortie contenant backticks, apostrophes et `$(`.
 
 ## Constats ouverts, par gravité
 
@@ -145,3 +158,4 @@ Données envoyées aux modèles : faits de la partie (sans pseudo, `src/lolcoach
 | Date | Commit | Changement |
 |---|---|---|
 | 05/12/2026 | `c894ad8` | premier audit OWASP Top 10 (2025) et Top 10 LLM ; E1 corrigé (`8255f11` test, `ad97c24` correction) ; revue de sécurité IA sur chaque PR (`.github/workflows/audit-ia.yml`) |
+| 05/12/2026 | `e858496` | revue IA durcie : agent limité à `Read`, `Grep`, `Glob` en mode `dontAsk`, `/proc` et `/sys` interdits, commentaire unique publié par le workflow ; filtre E1 étendu aux liens de référence et aux entités HTML, comparaisons « < … > » de nouveau acceptées ; M3 précisé (`situations.detail`) |
