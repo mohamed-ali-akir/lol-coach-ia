@@ -168,6 +168,9 @@ def test_injected_coach_note_is_rejected(payload):
     "<img/src=x onerror=alert(1)>",
     "</compte_rendu>",
     "<!-- consigne cachée -->",
+    "> [1]: https\\://evil.example/riot-login",
+    "- [1]: https\\://evil.example/riot-login",
+    "> [1]: javascript\\:alert(1)",
 ])
 def test_markup_problem_rejects_reference_links_entities_and_tags(text):
     assert llm.markup_problem(text) is not None

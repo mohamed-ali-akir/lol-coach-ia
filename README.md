@@ -219,7 +219,7 @@ Ce projet n'analyse que des parties **terminées**. Un produit public doit être
 ```bash
 ruff check .          # style
 mypy                  # types, mode strict
-pytest -q             # 557 tests sans réseau (réponses Riot, client LoL et IA simulés)
+pytest -q             # 560 tests sans réseau (réponses Riot, client LoL et IA simulés)
 python benchmarks/mesures.py   # temps de chaque étape, pour vérifier qu'une modification ne ralentit rien
 
 # Les mêmes tests sur MySQL / MariaDB :

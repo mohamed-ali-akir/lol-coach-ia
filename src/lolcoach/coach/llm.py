@@ -228,7 +228,12 @@ _MARKUP_RES = (
     ("un lien Markdown", re.compile(r"\]\s*\(|!\[")),
     # Définition de lien de référence (« [1]: adresse ») : le lien « [texte][1] » n'a pas de
     # parenthèse et passerait la règle précédente.
-    ("un lien Markdown", re.compile(r"^\s*\[[^\]\n]+\]:", re.MULTILINE)),
+    # Elle reste valable dans une citation, une liste ou une imbrication (« > [1]: … »,
+    # « - [1]: … »), d'où le préfixe de conteneur.
+    ("un lien Markdown", re.compile(r"^[ \t>*+\-\d.)]*\[[^\]\n]+\]:", re.MULTILINE)),
+    # « https\:// » ou « javascript\: » : CommonMark retire la barre oblique inverse devant
+    # une ponctuation, l'adresse redevient valide à l'affichage.
+    ("un lien", re.compile(r"\\[:/]")),
     # Entités (« https&#58;&#47;&#47; », « javascript&colon; ») : elles masquent une adresse
     # aux règles ci-dessus mais redeviennent « :// » ou « : » à l'affichage.
     ("une entité HTML", re.compile(r"&#|&[a-z][a-z0-9]*;", re.IGNORECASE)),
