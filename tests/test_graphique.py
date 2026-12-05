@@ -7,10 +7,12 @@ import pytest
 pytest.importorskip("matplotlib")
 
 from lolcoach.analyse.data import load_match  # noqa: E402
+from lolcoach.analyse.deaths import ISOLATED, SKIRMISH, Death  # noqa: E402
 from lolcoach.coach.service import Coach  # noqa: E402
 from lolcoach.demo import main  # noqa: E402
 from lolcoach.graphique import (  # noqa: E402
     GraphiqueError,
+    annotation_label,
     render_winprob,
     win_curve_and_deaths,
 )
@@ -51,3 +53,14 @@ def test_demo_option_writes_the_chart(tmp_path, capsys):
     main(["--parties", "300", "--dossier", str(tmp_path / "demo"), "--graphique", str(png)])
     assert png.read_bytes().startswith(PNG_SIGNATURE)
     assert "Graphique enregistré" in capsys.readouterr().out
+
+
+def _death(category: str) -> Death:
+    return Death(ts=140_000, x=None, y=None, category=category, enemies=2, allies_nearby=0,
+                 early=True, objective_lost=None)
+
+
+def test_isolated_death_label_does_not_contradict_itself():
+    # « pris seul à plusieurs » se lit comme une contradiction une fois collé à la minute.
+    assert annotation_label(_death(ISOLATED)) == "2:20 seul face à plusieurs adversaires"
+    assert annotation_label(_death(SKIRMISH)) == "2:20 escarmouche"

@@ -11,12 +11,16 @@ from pathlib import Path
 import numpy as np
 
 from lolcoach.analyse.data import MatchData
-from lolcoach.analyse.deaths import Death, classify_deaths, death_costs
+from lolcoach.analyse.deaths import ISOLATED, Death, classify_deaths, death_costs
 from lolcoach.modele.winprob import WinProbModel
 
 MINUTE_MS = 60_000
 LABELLED_DEATHS = 6  # on n'annote que les morts les plus coûteuses : le reste serait illisible
 MIN_LABEL_COST = 0.01  # sous 1 point de probabilité, la mort est marquée mais pas annotée
+
+
+# Libellés propres au graphique : « 2:20 pris seul à plusieurs » se lit comme une contradiction.
+CHART_LABELS = {ISOLATED: "seul face à plusieurs adversaires"}
 
 
 class GraphiqueError(Exception):
@@ -35,6 +39,11 @@ def win_curve_and_deaths(match: MatchData, puuid: str, winprob: WinProbModel
     own = curve if match.team(pid) == 100 else 1.0 - curve
     deaths = death_costs(match, pid, classify_deaths(match, pid), curve)
     return np.asarray(match.frame_ts, dtype=float) / MINUTE_MS, own, deaths
+
+
+def annotation_label(death: Death) -> str:
+    """Minute et type de mort, comme écrits dans l'annotation du graphique."""
+    return f"{death.clock} {CHART_LABELS.get(death.category, death.label)}"
 
 
 def render_winprob(match: MatchData, puuid: str, winprob: WinProbModel, path: Path,
@@ -68,7 +77,7 @@ def render_winprob(match: MatchData, puuid: str, winprob: WinProbModel, path: Pa
             edge = float(minutes[-1])
             align, shift = ("left", -8) if at < edge * 0.2 else (
                 ("right", 8) if at > edge * 0.8 else ("center", 0))
-            ax.annotate(f"{death.clock} {death.label} · −{(death.cost or 0.0) * 100:.0f} pts",
+            ax.annotate(f"{annotation_label(death)} · −{(death.cost or 0.0) * 100:.0f} pts",
                         (at, y), xytext=(shift, 26 if above else -34),
                         textcoords="offset points", ha=align, fontsize=8.5, color="#222222",
                         arrowprops={"arrowstyle": "-", "color": muted, "linewidth": 0.8},

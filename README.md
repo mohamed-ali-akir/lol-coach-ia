@@ -3,7 +3,7 @@
 [![CI](https://github.com/mohamed-ali-akir/lol-coach-ia/actions/workflows/ci.yml/badge.svg)](https://github.com/mohamed-ali-akir/lol-coach-ia/actions/workflows/ci.yml)
 [![Licence : MIT](https://img.shields.io/badge/licence-MIT-blue.svg)](LICENSE)
 
-![Courbe de probabilité de victoire d'une partie fictive : l'équipe passe de 50 % à presque 0 %, avec les morts du joueur marquées d'une croix rouge et annotées de leur coût en points (2:20 pris seul à plusieurs, −10 pts ; 7:03 escarmouche, −16 pts).](docs/captures/winprob.png)
+![Courbe de probabilité de victoire d'une partie fictive : l'équipe passe de 50 % à presque 0 %, avec les morts du joueur marquées d'une croix rouge et annotées de leur coût en points (2:20 seul face à plusieurs adversaires, −10 pts ; 7:03 escarmouche, −16 pts).](docs/captures/winprob.png)
 
 *Graphique produit par `lolcoach-demo --graphique`, sur une partie fictive : la probabilité de victoire minute par minute et ce que chaque mort a coûté.*
 
