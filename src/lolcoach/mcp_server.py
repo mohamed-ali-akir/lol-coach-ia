@@ -25,6 +25,7 @@ from lolcoach.analyse.diagnostic import DiagnosticError
 from lolcoach.analyse.report import ReportError
 from lolcoach.coach.contexte import coaching_context, error_row, report_facts
 from lolcoach.coach.goals import GoalError
+from lolcoach.coach.llm import markup_problem
 from lolcoach.coach.service import Coach
 from lolcoach.config import ConfigError, database_url, load_config, models_dir
 from lolcoach.connaissances import KnowledgeError, load_cards, search
@@ -214,6 +215,9 @@ class CoachTools:
     def enregistrer_rapport(self, partie: str, texte: str, auteur: str = "claude",
                             joueur: str | None = None) -> dict[str, Any]:
         validate_match_id(partie)
+        if problem := markup_problem(texte):
+            raise ValueError(f"Rapport refusé : {problem} (texte brut ou Markdown simple, "
+                             "sans lien, image ni HTML).")
         report_id = tracking.save_report(self.coach.engine, self._player(joueur), partie,
                                          auteur, texte)
         return {"rapport": report_id}

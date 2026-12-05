@@ -217,6 +217,40 @@ _CHANGE_RE = re.compile(
 _SIGNS = "-−"
 
 
+# Liens et balisage actif qu'un texte écrit par un modèle ne doit jamais contenir : affiché en
+# Markdown ou en HTML (aperçu, LoL Companion), il chargerait une image distante (fuite de
+# données par l'adresse) ou proposerait un lien piégé, souvent après une injection de prompt
+# (chat de la partie vu dans le replay, fiche, texte d'op.gg). Le rapport n'en a jamais besoin.
+_MARKUP_RES = (
+    ("un lien", re.compile(r"\b[a-z][a-z0-9+.-]*://|\bwww\.|(?<![:/\w])//[\w-]+\.",
+                           re.IGNORECASE)),
+    ("un lien", re.compile(r"\b(?:javascript|vbscript|data)\s*:", re.IGNORECASE)),
+    ("un lien Markdown", re.compile(r"\]\s*\(|!\[")),
+    # Définition de lien de référence (« [1]: adresse ») : le lien « [texte][1] » n'a pas de
+    # parenthèse et passerait la règle précédente.
+    # Elle reste valable dans une citation, une liste ou une imbrication (« > [1]: … »,
+    # « - [1]: … »), d'où le préfixe de conteneur.
+    ("un lien Markdown", re.compile(r"^[ \t>*+\-\d.)]*\[[^\]\n]+\]:", re.MULTILINE)),
+    # « https\:// » ou « javascript\: » : CommonMark retire la barre oblique inverse devant
+    # une ponctuation, l'adresse redevient valide à l'affichage.
+    ("un lien", re.compile(r"\\[:/]")),
+    # Entités (« https&#58;&#47;&#47; », « javascript&colon; ») : elles masquent une adresse
+    # aux règles ci-dessus mais redeviennent « :// » ou « : » à l'affichage.
+    ("une entité HTML", re.compile(r"&#|&[a-z][a-z0-9]*;", re.IGNORECASE)),
+    # Vraies balises seulement : « < » collé à un nom, « </ », « <! » ou « <? ». Une
+    # comparaison (« ton or < celui du jungler > 500 ») n'est pas une balise.
+    ("du HTML", re.compile(r"<(?:/?[a-z]|[!?])", re.IGNORECASE)),
+)
+
+
+def markup_problem(text: str) -> str | None:
+    """Pourquoi `text` (écrit par un modèle) est refusé : lien, image ou HTML ; None sinon."""
+    for reason, pattern in _MARKUP_RES:
+        if pattern.search(text):
+            return f"la réponse contient {reason}"
+    return None
+
+
 def _number(text: str) -> float:
     return float(text.replace("−", "-").replace(",", "."))
 
@@ -288,8 +322,8 @@ def rewrite(reference: str, provider: Provider | None) -> Rewrite:
     note = _TITLE_RE.sub("", answer.strip(), count=1).strip()
     if not MIN_NOTE_CHARS <= len(note) <= MAX_NOTE_CHARS:
         reason = "réponse vide ou trop longue"
-    elif re.search(r"https?://|www\.", note, re.IGNORECASE):
-        reason = "la réponse contient un lien"
+    elif problem := markup_problem(note):
+        reason = problem
     elif unknown := unknown_facts(reference, note):
         reason = "chiffres absents des faits : " + ", ".join(unknown[:5])
     else:
