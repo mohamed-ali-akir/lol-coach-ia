@@ -1,0 +1,24 @@
+# Configuration Fly.io de la démo en ligne (voir docs/DEPLOIEMENT_DEMO.md).
+# Sans compte Fly.io ni secret LOLCOACH_API_TOKEN, ce fichier ne fait rien.
+# Remplace `lolcoach-demo-CHANGE-MOI` par un nom d'application libre (c'est aussi le nom d'hôte).
+app = "lolcoach-demo-CHANGE-MOI"
+primary_region = "cdg"
+
+[build]
+  dockerfile = "Dockerfile"
+
+[env]
+  # À aligner sur le nom d'application ci-dessus.
+  LOLCOACH_API_ALLOWED_HOSTS = "lolcoach-demo-CHANGE-MOI.fly.dev"
+
+[http_service]
+  internal_port = 8080
+  force_https = true
+  auto_stop_machines = "stop"
+  auto_start_machines = true
+  min_machines_running = 0
+
+[[vm]]
+  memory = "512mb"
+  cpu_kind = "shared"
+  cpus = 1
