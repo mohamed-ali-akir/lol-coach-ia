@@ -1,0 +1,63 @@
+name: Release
+
+# Se déclenche à la pose d'un tag `v*` (ex. v1.0.0), jamais sur une PR.
+on:
+  push:
+    tags: ["v*"]
+
+# Le jeton ne sert qu'à créer la release et y attacher les fichiers.
+permissions:
+  contents: write
+
+jobs:
+  publier:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.13"
+      # Le tag doit correspondre à la version du paquet, sinon les fichiers ne porteraient pas
+      # le numéro annoncé. Le nom du tag passe par `env:`, jamais directement dans la commande.
+      - name: Vérifier que le tag correspond à la version
+        env:
+          TAG: ${{ github.ref_name }}
+        run: |
+          version="$(python -c "import tomllib;print(tomllib.load(open('pyproject.toml','rb'))['project']['version'])")"
+          if [ "$TAG" != "v$version" ]; then
+            echo "Le tag $TAG ne correspond pas à la version $version de pyproject.toml." >&2
+            exit 1
+          fi
+          echo "VERSION=$version" >> "$GITHUB_ENV"
+      - name: Construire la wheel et le sdist
+        run: |
+          pip install build==1.6.1
+          python -m build
+          ls -l dist
+      # La wheel installée hors du dépôt doit faire tourner la démo, comme dans la CI.
+      - name: Essayer la wheel
+        run: |
+          pip install dist/*.whl
+          cd "$RUNNER_TEMP" && lolcoach-demo --parties 300 --dossier demo
+      # Les notes de la release : la section de ce numéro dans CHANGELOG.md.
+      - name: Extraire les notes de CHANGELOG.md
+        run: |
+          awk -v v="$VERSION" '
+            $0 ~ "^## \\[" v "\\]" { on = 1; next }
+            on && (/^## \[/ || /^\[[0-9]/) { exit }
+            on { print }
+          ' CHANGELOG.md > "$RUNNER_TEMP/notes.md"
+          if [ ! -s "$RUNNER_TEMP/notes.md" ]; then
+            echo "Aucune section $VERSION dans CHANGELOG.md." >&2
+            exit 1
+          fi
+      - name: Créer la release et y attacher les fichiers
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+          REPO: ${{ github.repository }}
+        run: |
+          gh release create "$TAG" dist/* --repo "$REPO" --verify-tag \
+            --title "$TAG" --notes-file "$RUNNER_TEMP/notes.md"
