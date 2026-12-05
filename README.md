@@ -99,7 +99,7 @@ lolcoach-fiches video <lien YouTube> --role JUNGLE   # fiches de connaissances �
 
 | Commande | Rôle |
 |---|---|
-| `lolcoach-mcp` | serveur MCP : Claude lit tes parties, tes erreurs et les fiches, puis enregistre son rapport. Skill Claude Code fourni : `/analyse-game` |
+| `lolcoach-mcp` | serveur MCP : Claude lit tes parties, tes erreurs et les fiches, puis enregistre son rapport. |
 | `lolcoach-auto` | surveille le client LoL ; à chaque fin de partie : collecte, erreurs, captures du replay, analyse par une IA de vision, rapport rédigé |
 | `lolcoach-fiches` | transforme une vidéo éducative en fiches (API Gemini ou appli Gemini), que tu relis et valides |
 
@@ -175,7 +175,7 @@ Ce projet n'analyse que des parties **terminées**. Un produit public doit être
 ```bash
 ruff check .          # style
 mypy                  # types, mode strict
-pytest -q             # tests sans réseau (réponses Riot, client LoL et IA simulés)
+pytest -q             # 517 tests sans réseau (réponses Riot, client LoL et IA simulés)
 python benchmarks/mesures.py   # temps de chaque étape, pour vérifier qu'une modification ne ralentit rien
 
 # Les mêmes tests sur MySQL / MariaDB :
@@ -188,7 +188,7 @@ Ordres de grandeur (1 500 parties simulées) : entraînement complet en 3 second
 
 ## Feuille de route
 
-Déjà fait : collecte des parties et des timelines (API Riot), archive brute ; diagnostic par rang et par rôle, 3 priorités ; probabilité de victoire et coût de chaque mort ; rapport d'après-partie avec les minutes citées ; objectifs suivis, API, onglet Coach dans LoL Companion ; Collecte MASTER, GRANDMASTER, CHALLENGER et références par champion ; statistiques et rapport propres au jungler ; suivi des erreurs d'une partie à l'autre (catalogue, situations, statuts) ; Serveur MCP (Claude Desktop, Claude Code) et skill `/analyse-game` ; rapport automatique après chaque partie, captures du replay analysées par une IA ; fiches de connaissances tirées de vidéos éducatives.
+Déjà fait : collecte des parties et des timelines (API Riot), archive brute ; diagnostic par rang et par rôle, 3 priorités ; probabilité de victoire et coût de chaque mort ; rapport d'après-partie avec les minutes citées ; objectifs suivis, API, onglet Coach dans LoL Companion ; Collecte MASTER, GRANDMASTER, CHALLENGER et références par champion ; statistiques et rapport propres au jungler ; suivi des erreurs d'une partie à l'autre (catalogue, situations, statuts) ; Serveur MCP (Claude Desktop, Claude Code) ; rapport automatique après chaque partie, captures du replay analysées par une IA ; fiches de connaissances tirées de vidéos éducatives.
 
 - [ ] Rôles, duos et contres dans le modèle de draft
 - [ ] Conseils avant la partie, pendant la sélection des champions

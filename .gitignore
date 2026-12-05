@@ -22,3 +22,10 @@ demo/
 
 # Fiches tirées de formations payantes ou privées : lues par le coach, jamais publiées
 connaissances/prive/
+
+# Outillage local
+.claude/
+CLAUDE.md
+AGENTS.md
+.mcp.json
+.worktreeinclude

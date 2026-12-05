@@ -69,10 +69,8 @@ fiches, puis enregistrer son rapport.
 
 Quitte complètement Claude Desktop et relance-le, puis demande : « Analyse ma dernière partie ».
 
-**Claude Code** : le fichier `.mcp.json` du projet déclare déjà le serveur. Lance Claude Code
-depuis le dossier du projet, environnement virtuel activé. Le skill `/analyse-game` (dossier
-`.claude/skills/`) déroule toute l'analyse : `/analyse-game` ou `/analyse-game EUW1_7123456789`.
-Hors du projet : `claude mcp add lol-coach -- /chemin/vers/.venv/bin/lolcoach-mcp`.
+**Claude Code** : lance-le depuis le dossier du projet, environnement virtuel activé, et déclare le serveur :
+`claude mcp add lol-coach -- /chemin/vers/.venv/bin/lolcoach-mcp`.
 
 Usage personnel seulement : un abonnement Claude ne se partage pas avec d'autres joueurs. Pour
 une application ouverte à d'autres, il faut l'API (clé ANTHROPIC_API_KEY).
