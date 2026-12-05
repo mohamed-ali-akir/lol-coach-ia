@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "lolcoach"
-version = "0.2.0"
+version = "1.0.0"
 description = "Coach IA pour League of Legends : collecte via l'API Riot, modèle de prédiction entraîné maison, conseils en langage naturel."
 readme = "README.md"
 requires-python = ">=3.11"
