@@ -3,6 +3,10 @@
 [![CI](https://github.com/mohamed-ali-akir/lol-coach-ia/actions/workflows/ci.yml/badge.svg)](https://github.com/mohamed-ali-akir/lol-coach-ia/actions/workflows/ci.yml)
 [![Licence : MIT](https://img.shields.io/badge/licence-MIT-blue.svg)](LICENSE)
 
+![Courbe de probabilité de victoire d'une partie fictive : l'équipe passe de 50 % à presque 0 %, avec les morts du joueur marquées d'une croix rouge et annotées de leur coût en points (2:20 seul face à plusieurs adversaires, −10 pts ; 7:03 escarmouche, −16 pts).](docs/captures/winprob.png)
+
+*Graphique produit par `lolcoach-demo --graphique`, sur une partie fictive : la probabilité de victoire minute par minute et ce que chaque mort a coûté.*
+
 Un coach pour League of Legends qui repose sur **des modèles entraînés maison** à partir de vraies parties classées, et pas sur un simple chatbot.
 
 Il fait ce que fait un coach :
@@ -46,6 +50,15 @@ lolcoach-demo                          # simule 600 parties, entraîne les modè
 ```
 
 La démo utilise des **parties simulées** : elle montre le fonctionnement, pas la qualité réelle des modèles.
+
+Pour régénérer le graphique de tête (demande matplotlib, en option) :
+
+```bash
+pip install -e ".[demo]"
+lolcoach-demo --dossier "$(mktemp -d)/demo" --graphique docs/captures/winprob.png
+```
+
+Une démo en ligne peut être hébergée : voir [docs/DEPLOIEMENT_DEMO.md](docs/DEPLOIEMENT_DEMO.md).
 
 ## Aperçu
 
@@ -219,7 +232,7 @@ Ce projet n'analyse que des parties **terminées**. Un produit public doit être
 ```bash
 ruff check .          # style
 mypy                  # types, mode strict
-pytest -q             # 560 tests sans réseau (réponses Riot, client LoL et IA simulés)
+pytest -q             # 565 tests sans réseau (réponses Riot, client LoL et IA simulés)
 python benchmarks/mesures.py   # temps de chaque étape, pour vérifier qu'une modification ne ralentit rien
 
 # Les mêmes tests sur MySQL / MariaDB :

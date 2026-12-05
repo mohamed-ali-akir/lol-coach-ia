@@ -1,0 +1,16 @@
+.git
+.github
+.env
+.venv
+.idea
+.vscode
+.claude
+donnees
+modeles
+demo
+dist
+build
+tests
+benchmarks
+**/__pycache__
+*.egg-info
