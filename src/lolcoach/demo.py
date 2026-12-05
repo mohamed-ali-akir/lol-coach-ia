@@ -63,7 +63,16 @@ def main(argv: list[str] | None = None) -> None:
     parser.add_argument("--parties", type=int, default=600, choices=range(300, 5001),
                         metavar="300-5000", help="nombre de parties simulées")
     parser.add_argument("--dossier", type=Path, default=Path("demo"))
+    parser.add_argument("--graphique", type=Path, metavar="PNG",
+                        help="enregistre aussi le graphique de probabilité de victoire de la "
+                             'partie montrée (demande matplotlib : pip install -e ".[demo]")')
     args = parser.parse_args(argv)
+    if args.graphique is not None:
+        # Mieux vaut échouer avant la simulation que juste après.
+        try:
+            import matplotlib  # noqa: F401
+        except ImportError:
+            raise SystemExit('--graphique demande matplotlib : pip install -e ".[demo]"') from None
 
     database = args.dossier / "lolcoach.db"
     models = args.dossier / "modeles"
@@ -92,6 +101,19 @@ def main(argv: list[str] | None = None) -> None:
     recent = [coach.report(DEMO_PUUID, m["match_id"]) for m in coach.matches(DEMO_PUUID, 10)]
     richest = max(recent, key=lambda r: r.report.deaths_cost_points if r.report else 0.0)
     print("\n" + "=" * 78 + "\n" + richest.text)
+    if args.graphique is not None:
+        from lolcoach.analyse.data import load_match
+        from lolcoach.graphique import GraphiqueError, render_winprob
+
+        match = load_match(engine, richest.report.match_id) if richest.report else None
+        if match is None:
+            raise SystemExit("Aucune partie à dessiner.")
+        try:
+            render_winprob(match, DEMO_PUUID, winprob, args.graphique,
+                           "Partie fictive : probabilité de victoire et morts annotées")
+        except GraphiqueError as exc:
+            raise SystemExit(str(exc)) from exc
+        print(f"\nGraphique enregistré : {args.graphique}")
     print("\n" + "=" * 78)
     print("Attention : ces parties sont simulées, les chiffres ne valent que comme exemple.")
     print("Pour explorer la démo avec les autres commandes :")

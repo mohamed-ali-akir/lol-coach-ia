@@ -28,6 +28,7 @@ api = [
 claude = ["anthropic>=2.12"]
 mcp = ["mcp>=2.3,<3"]
 gemini = ["google-genai>=3.6"]
+demo = ["matplotlib>=3.8"]
 dev = [
     "pytest>=8",
     "ruff>=0.6",
@@ -40,6 +41,7 @@ dev = [
     "pymysql>=1.1",
     "mcp>=2.3,<3",
     "google-genai>=3.6",
+    "matplotlib>=3.8",
 ]
 
 [project.scripts]
@@ -74,7 +76,7 @@ files = ["src"]
 
 [[tool.mypy.overrides]]
 # Bibliothèques sans annotations de types complètes.
-module = ["sklearn.*", "anthropic.*", "google.*"]
+module = ["sklearn.*", "anthropic.*", "google.*", "matplotlib.*"]
 ignore_missing_imports = true
 
 [tool.ruff]
