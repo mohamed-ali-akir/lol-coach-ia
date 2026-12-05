@@ -113,7 +113,7 @@ Données envoyées aux modèles : faits de la partie (sans pseudo, `src/lolcoach
 
 - **Protège** : erreurs vues par l'IA limitées aux codes du catalogue, minute et confiance vérifiées, 30 au plus (`store.py:201-224`) ; mot du coach refusé s'il cite un nombre absent des faits, est trop long ou contient un lien, une image ou du HTML (`coach/llm.py:224-238`, `coach/llm.py:309-319`) ; rapport rédigé refusé pour les mêmes balises, nombres inventés signalés « À vérifier » (`apres_partie.py:284-294`) ; rapports, preuves et notes bornés en taille (`store.py:26-28`).
 - **Corrigé** : E1.
-- **M3 (moyenne)** : les textes libres de l'IA de vision (`preuve` des erreurs, nom et description des propositions) sont enregistrés sans le filtre `markup_problem` (`store.py:80-84`, `store.py:296-301`) ; la CLI et le serveur MCP les réaffichent. *Piste* : appliquer `markup_problem` dans `_evidence` et aux propositions (texte neutralisé ou écarté, noté dans `ignored`).
+- **M3 (moyenne)** : les textes libres de l'IA de vision (`resume` de chaque moment, stocké dans `situations.detail` sous la forme « [source] résumé » (`store.py:256-260`), `preuve` des erreurs, nom et description des propositions) sont enregistrés sans le filtre `markup_problem` (`store.py:80-84`, `store.py:296-301`) ; la CLI et le serveur MCP les réaffichent. *Piste* : appliquer `markup_problem` au résumé avant `situations.detail`, dans `_evidence` et aux propositions (texte neutralisé ou écarté, noté dans `ignored`).
 
 ### LLM06 Autonomie excessive
 
@@ -131,7 +131,7 @@ Données envoyées aux modèles : faits de la partie (sans pseudo, `src/lolcoach
 |---|---|---|---|---|
 | M1 | moyenne | A03 | pas d'audit de vulnérabilités des dépendances, lock sans hachages | `pip-audit` en CI, `--generate-hashes` |
 | M2 | moyenne | A08 / LLM04 | fiches d'IA validées d'office avec `LOLCOACH_FICHES_AUTO_VALIDER=1` | avertissement, filtre des fiches |
-| M3 | moyenne | LLM05 | preuves et propositions de l'IA de vision non filtrées | `markup_problem` dans `store.py` |
+| M3 | moyenne | LLM05 | résumés (`situations.detail`), preuves et propositions de l'IA de vision non filtrées | `markup_problem` dans `store.py` |
 | M4 | moyenne | LLM06 | `Read` de `claude -p` non borné à un dossier | règle `Read(<dossier>/**)` |
 | F1 | faible | A02 | droits du fichier de jeton existant non vérifiés | refuser ou corriger en 600 |
 | F2 | faible | A04 | API en HTTP clair hors du PC | exiger un proxy HTTPS déclaré |
