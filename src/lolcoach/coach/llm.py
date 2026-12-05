@@ -226,7 +226,15 @@ _MARKUP_RES = (
                            re.IGNORECASE)),
     ("un lien", re.compile(r"\b(?:javascript|vbscript|data)\s*:", re.IGNORECASE)),
     ("un lien Markdown", re.compile(r"\]\s*\(|!\[")),
-    ("du HTML", re.compile(r"<\s*/?\s*[a-z!][^>]*>", re.IGNORECASE)),
+    # Définition de lien de référence (« [1]: adresse ») : le lien « [texte][1] » n'a pas de
+    # parenthèse et passerait la règle précédente.
+    ("un lien Markdown", re.compile(r"^\s*\[[^\]\n]+\]:", re.MULTILINE)),
+    # Entités (« https&#58;&#47;&#47; », « javascript&colon; ») : elles masquent une adresse
+    # aux règles ci-dessus mais redeviennent « :// » ou « : » à l'affichage.
+    ("une entité HTML", re.compile(r"&#|&[a-z][a-z0-9]*;", re.IGNORECASE)),
+    # Vraies balises seulement : « < » collé à un nom, « </ », « <! » ou « <? ». Une
+    # comparaison (« ton or < celui du jungler > 500 ») n'est pas une balise.
+    ("du HTML", re.compile(r"<(?:/?[a-z]|[!?])", re.IGNORECASE)),
 )
 
 

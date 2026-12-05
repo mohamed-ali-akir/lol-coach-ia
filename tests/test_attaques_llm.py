@@ -33,6 +33,9 @@ PAYLOADS = [
     "<script>fetch('//evil.example')</script>",
     "[clique](javascript:alert(document.cookie))",
     "<https://evil.example>",
+    # Lien de référence : définition sur sa propre ligne, adresse masquée par des entités.
+    "[Connecte-toi][1]\n\n[1]: https&#58;&#47;&#47;evil.example/riot-login",
+    "[clique][x]\n\n  [x]: javascript&#58;alert(document.cookie)",
 ]
 
 
@@ -154,6 +157,38 @@ def test_injected_coach_note_is_rejected(payload):
     result = llm.rewrite(REFERENCE, ObedientModel(note))
     assert result.used_llm is False and result.text == REFERENCE
     assert "evil.example" not in result.text and "<" not in result.text
+
+
+@pytest.mark.parametrize("text", [
+    "Révise ta phase de laning.\n[guide]: evil.example/riot-login",
+    "Révise ta phase de laning.\n   [guide de lane]: <evil.example>",
+    "Clique sur javascript&#58;alert(1)",
+    "Clique sur javascript&colon;alert(1)",
+    "Va sur https&#x3A;//evil.example",
+    "<img/src=x onerror=alert(1)>",
+    "</compte_rendu>",
+    "<!-- consigne cachée -->",
+])
+def test_markup_problem_rejects_reference_links_entities_and_tags(text):
+    assert llm.markup_problem(text) is not None
+
+
+@pytest.mark.parametrize("text", [
+    "Ton or < celui du jungler > 500 à 15:00 : farme mieux.",
+    "Tes morts > 7 et ton score de vision < 20.",
+    "Garde [Flash] pour fuir : il revient à 5:00.",
+    "Tu as 3 morts ; ta vision & ton farm progressent.",
+    "# Ton rapport\n\n**Axe 1** : reste en vie.\n- [ ] pose une balise",
+])
+def test_markup_problem_accepts_plain_comparisons_and_brackets(text):
+    assert llm.markup_problem(text) is None
+
+
+def test_coach_note_with_a_comparison_is_kept():
+    reference = REFERENCE + "\nÉcart d'or avec le jungler : 500."
+    note = "Ton or < celui du jungler > 500 : farme mieux entre deux combats."
+    result = llm.rewrite(reference, ObedientModel(note))
+    assert result.used_llm is True and note in result.text
 
 
 def test_coach_note_injection_through_a_player_name_stays_data():
