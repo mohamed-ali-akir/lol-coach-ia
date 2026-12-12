@@ -23,7 +23,7 @@ api = [
     "fastapi>=0.110",
     "uvicorn>=0.29",
     # opentelemetry-api 1.46 casse FastAPI 0.165 (get_logger : TypeError, toutes les requêtes en 500).
-    "opentelemetry-api<1.46",
+    "opentelemetry-api<1.47",
 ]
 claude = ["anthropic>=2.12"]
 mcp = ["mcp>=2.3,<3"]
@@ -36,7 +36,7 @@ dev = [
     "fastapi>=0.110",
     "uvicorn>=0.29",
     # opentelemetry-api 1.46 casse FastAPI 0.165 (get_logger : TypeError, toutes les requêtes en 500).
-    "opentelemetry-api<1.46",
+    "opentelemetry-api<1.47",
     "anthropic>=2.12",
     "pymysql>=1.1",
     "mcp>=2.3,<3",
